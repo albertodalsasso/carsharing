@@ -1,0 +1,71 @@
+export type Role = 'admin' | 'member';
+
+export interface Group {
+  id: string;
+  name: string;
+  invite_code: string;
+  created_by: string;
+}
+
+export interface Member {
+  user_id: string;
+  role: Role;
+  display_name: string;
+}
+
+export interface Car {
+  id: string;
+  group_id: string;
+  name: string;
+  plate: string | null;
+  initial_km: number;
+  archived: boolean;
+}
+
+export interface Trip {
+  id: string;
+  car_id: string;
+  group_id: string;
+  user_id: string;
+  start_km: number;
+  end_km: number | null;
+  started_at: string;
+  ended_at: string | null;
+  note: string | null;
+  created_by: string;
+}
+
+export const EXPENSE_CATEGORIES = [
+  'carburante',
+  'manutenzione',
+  'assicurazione',
+  'bollo',
+  'pedaggio',
+  'parcheggio',
+  'lavaggio',
+  'altro',
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export interface Expense {
+  id: string;
+  car_id: string;
+  group_id: string;
+  paid_by: string;
+  amount: number;
+  category: ExpenseCategory;
+  description: string | null;
+  spent_on: string;
+  created_by: string;
+}
+
+export interface Settlement {
+  id: string;
+  group_id: string;
+  from_user: string;
+  to_user: string;
+  amount: number;
+  paid_on: string;
+  note: string | null;
+  created_by: string;
+}

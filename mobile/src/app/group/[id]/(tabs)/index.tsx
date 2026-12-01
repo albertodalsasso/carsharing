@@ -1,0 +1,141 @@
+import { router } from 'expo-router';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Body, Button, Card, Loading, Notice, Row, Title, useTheme } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { useGroup } from '@/lib/group-data';
+import { formatEuro } from '@/lib/settlement';
+
+const km = (n: number) => `${n.toLocaleString('it-IT')} km`;
+
+export default function Dashboard() {
+  const t = useTheme();
+  const g = useGroup();
+  const me = useAuth().session?.user.id;
+  if (g.loading) return <Loading />;
+  if (g.error) return <View style={{ padding: 16 }}><Notice>{g.error}</Notice></View>;
+
+  const groupId = g.group!.id;
+  const activeCars = g.cars.filter((c) => !c.archived);
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={g.refresh} />}
+    >
+      {/* Stato auto */}
+      {activeCars.length === 0 && (
+        <Notice>Nessuna auto nel gruppo. Aggiungila dalla scheda “Auto e gruppo”.</Notice>
+      )}
+      {activeCars.map((car) => {
+        const open = g.openTrip(car.id);
+        const mine = open && open.user_id === me;
+        return (
+          <Card key={car.id}>
+            <Row>
+              <Title>{car.name}</Title>
+              <Body muted>{car.plate ?? ''}</Body>
+            </Row>
+            <Body muted>
+              {open
+                ? `In uso da ${g.memberName(open.user_id)} · partenza ${km(open.start_km)}`
+                : `Libera · ultimo km ${km(g.lastKm(car.id))}`}
+            </Body>
+            <Button
+              title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
+              variant={open ? 'primary' : 'secondary'}
+              onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: groupId, carId: car.id } })}
+            />
+          </Card>
+        );
+      })}
+
+      <Button
+        title="+ Aggiungi spesa"
+        onPress={() => router.push({ pathname: '/group/[id]/expense', params: { id: groupId } })}
+        disabled={activeCars.length === 0}
+      />
+
+      {/* Conguaglio */}
+      <Card>
+        <Title>Conguaglio</Title>
+        <Body muted>Spese di ogni auto divise in proporzione ai km percorsi.</Body>
+        {g.result.members.map((m) => {
+          const color = m.balanceCents > 0 ? t.positive : m.balanceCents < 0 ? t.negative : t.muted;
+          return (
+            <View key={m.userId} style={{ paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.border }}>
+              <Row>
+                <Body style={{ fontWeight: '600' }}>
+                  {g.memberName(m.userId)}
+                  {m.userId === me ? ' (tu)' : ''}
+                </Body>
+                <Text style={{ color, fontWeight: '700', fontSize: 16 }}>
+                  {m.balanceCents > 0 ? '+' : ''}
+                  {formatEuro(m.balanceCents)}
+                </Text>
+              </Row>
+              <Body muted style={{ fontSize: 13 }}>
+                {km(m.km)} · pagato {formatEuro(m.paidCents)} · quota {formatEuro(m.shareCents)}
+                {m.settlementsSentCents || m.settlementsReceivedCents
+                  ? ` · rimborsi ${formatEuro(m.settlementsSentCents - m.settlementsReceivedCents)}`
+                  : ''}
+              </Body>
+            </View>
+          );
+        })}
+      </Card>
+
+      {/* Pagamenti suggeriti */}
+      <Card>
+        <Title>Per pareggiare</Title>
+        {g.result.transfers.length === 0 ? (
+          <Body muted>Tutti in pari 🎉</Body>
+        ) : (
+          g.result.transfers.map((tr) => (
+            <View key={`${tr.from}-${tr.to}`} style={{ gap: 6, paddingVertical: 4 }}>
+              <Body>
+                <Text style={{ fontWeight: '600' }}>{g.memberName(tr.from)}</Text> dà{' '}
+                <Text style={{ fontWeight: '700' }}>{formatEuro(tr.amountCents)}</Text> a{' '}
+                <Text style={{ fontWeight: '600' }}>{g.memberName(tr.to)}</Text>
+              </Body>
+              <Button
+                title="Segna come pagato"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/group/[id]/settle',
+                    params: { id: groupId, from: tr.from, to: tr.to, amount: (tr.amountCents / 100).toFixed(2) },
+                  })
+                }
+              />
+            </View>
+          ))
+        )}
+      </Card>
+
+      {/* Statistiche per auto */}
+      {g.result.cars.map((c) => {
+        const gaps = g.gaps(c.carId);
+        const missing = gaps.reduce((s, x) => s + x.toKm - x.fromKm, 0);
+        return (
+          <Card key={c.carId}>
+            <Title>{g.carName(c.carId)}</Title>
+            <Body>
+              {km(c.totalKm)} registrati · spese {formatEuro(c.totalExpensesCents)}
+            </Body>
+            {c.costPerKm != null && <Body muted>Costo medio: {c.costPerKm.toFixed(3).replace('.', ',')} €/km</Body>}
+            {c.equalSplitFallback && (
+              <Notice>Nessun km registrato: per ora le spese sono divise in parti uguali tra tutti.</Notice>
+            )}
+            {missing > 0 && (
+              <Notice>
+                {km(missing)} non attribuiti a nessuno (letture mancanti tra{' '}
+                {gaps.map((x) => `${x.fromKm}–${x.toKm}`).join(', ')}). Le spese sono divise solo sui km registrati.
+              </Notice>
+            )}
+          </Card>
+        );
+      })}
+    </ScrollView>
+  );
+}
