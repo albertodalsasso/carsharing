@@ -49,7 +49,21 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
    npm install
    ```
 3. **Prova sul telefono**: `npx expo start`, poi inquadra il QR code con l'app Expo Go.
-4. **Build per gli store**: `npx eas-cli@latest build --platform all` (serve un account Expo; per l'App Store anche un Apple Developer account).
+4. **APK Android per la famiglia**: lo compila GitHub Actions (`.github/workflows/android-apk.yml`) a ogni push su `main` che tocca `mobile/`, oppure a mano da **Actions → APK Android → Run workflow**. L'APK firmato si scarica dalla pagina **Releases** del repository.
+
+   Il workflow richiede questi secrets in *Settings → Secrets and variables → Actions*:
+
+   | Secret | Contenuto |
+   |---|---|
+   | `EXPO_PUBLIC_SUPABASE_URL` | URL del progetto Supabase |
+   | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable key di Supabase |
+   | `ANDROID_KEYSTORE_BASE64` | keystore di firma codificato in base64 |
+   | `ANDROID_KEYSTORE_PASSWORD` | password del keystore |
+   | `ANDROID_KEY_ALIAS` | alias della chiave |
+
+   Conserva una copia di sicurezza del keystore: senza la stessa chiave, Android non accetta gli aggiornamenti dell'app già installata.
+
+   In alternativa la build si può fare su EAS (`eas.json`, profili `preview` e `production`), che serve anche per pubblicare sugli store.
 
 Di default Supabase chiede di confermare l'email alla registrazione. Puoi disattivarlo in Authentication → Providers → Email.
 
