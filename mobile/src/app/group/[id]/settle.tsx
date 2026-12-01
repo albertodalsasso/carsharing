@@ -4,7 +4,8 @@ import { Alert } from 'react-native';
 import { Body, Button, Card, Chips, Field, parseDecimal, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
-import { supabase } from '@/lib/supabase';
+import { localIsoDate } from '@/lib/offline';
+import { insertRow } from '@/lib/outbox';
 
 export default function SettleScreen() {
   const params = useLocalSearchParams<{ from?: string; to?: string; amount?: string }>();
@@ -22,16 +23,21 @@ export default function SettleScreen() {
 
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from('settlements').insert({
-      group_id: g.group!.id,
-      from_user: from,
-      to_user: to,
-      amount: Math.round(value * 100) / 100,
-      note: note.trim() || null,
-    });
-    setBusy(false);
-    if (error) Alert.alert('Errore', error.message);
-    else router.back();
+    try {
+      await insertRow(g.group!.id, 'settlements', {
+        group_id: g.group!.id,
+        from_user: from,
+        to_user: to,
+        amount: Math.round(value * 100) / 100,
+        paid_on: localIsoDate(),
+        note: note.trim() || null,
+      });
+      router.back();
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

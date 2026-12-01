@@ -4,7 +4,7 @@ import { Body, Loading, Row, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
 import { formatEuro, toCents } from '@/lib/settlement';
-import { supabase } from '@/lib/supabase';
+import { deleteRow } from '@/lib/outbox';
 
 type Item = {
   key: string;
@@ -15,6 +15,7 @@ type Item = {
   subtitle: string;
   amount?: string;
   createdBy: string;
+  pending?: boolean;
 };
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -38,6 +39,7 @@ export default function History() {
             ? `In corso da ${x.start_km.toLocaleString('it-IT')} km`
             : `${x.start_km.toLocaleString('it-IT')} → ${x.end_km.toLocaleString('it-IT')} km (${(x.end_km - x.start_km).toLocaleString('it-IT')} km)${x.note ? ` · ${x.note}` : ''}`,
         createdBy: x.created_by,
+        pending: x.pending,
       })),
       ...g.expenses.map((x) => ({
         key: `e${x.id}`,
@@ -48,6 +50,7 @@ export default function History() {
         subtitle: `Pagato da ${g.memberName(x.paid_by)}${x.description ? ` · ${x.description}` : ''}`,
         amount: formatEuro(toCents(x.amount)),
         createdBy: x.created_by,
+        pending: x.pending,
       })),
       ...g.settlements.map((x) => ({
         key: `s${x.id}`,
@@ -58,12 +61,13 @@ export default function History() {
         subtitle: `Rimborso${x.note ? ` · ${x.note}` : ''}`,
         amount: formatEuro(toCents(x.amount)),
         createdBy: x.created_by,
+        pending: x.pending,
       })),
     ];
     return list.sort((a, b) => (a.date < b.date ? 1 : -1));
   }, [g]);
 
-  if (g.loading) return <Loading />;
+  if (g.loading && !g.group) return <Loading />;
 
   const remove = (item: Item) => {
     if (item.createdBy !== me && !isAdmin) {
@@ -76,9 +80,11 @@ export default function History() {
         text: 'Elimina',
         style: 'destructive',
         onPress: async () => {
-          const { error } = await supabase.from(item.table).delete().eq('id', item.id);
-          if (error) Alert.alert('Errore', error.message);
-          else void g.refresh();
+          try {
+            await deleteRow(g.group!.id, item.table, item.id);
+          } catch (e) {
+            Alert.alert('Errore', (e as Error).message);
+          }
         },
       },
     ]);
@@ -104,6 +110,7 @@ export default function History() {
             <Body muted style={{ fontSize: 13 }}>
               {fmtDate(item.date)} · {item.subtitle}
             </Body>
+            {item.pending ? <Body muted style={{ fontSize: 12 }}>⏳ In attesa di invio</Body> : null}
           </View>
         </Pressable>
       )}

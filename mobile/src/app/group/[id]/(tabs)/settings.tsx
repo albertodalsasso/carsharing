@@ -3,12 +3,13 @@ import { Alert, Share } from 'react-native';
 import { Body, Button, Card, Loading, Row, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
+import { updateRow } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 
 export default function Settings() {
   const g = useGroup();
   const me = useAuth().session?.user.id;
-  if (g.loading || !g.group) return <Loading />;
+  if (!g.group) return <Loading />;
   const group = g.group;
   const isAdmin = g.members.find((m) => m.user_id === me)?.role === 'admin';
 
@@ -18,8 +19,11 @@ export default function Settings() {
     });
 
   const setArchived = async (carId: string, archived: boolean) => {
-    const { error } = await supabase.from('cars').update({ archived }).eq('id', carId);
-    if (error) Alert.alert('Errore', error.message);
+    try {
+      await updateRow(group.id, 'cars', carId, { archived });
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    }
   };
 
   const leave = () =>
@@ -29,8 +33,9 @@ export default function Settings() {
         text: 'Esci',
         style: 'destructive',
         onPress: async () => {
-          const { error } = await supabase.from('group_members').delete().eq('group_id', group.id).eq('user_id', me!);
-          if (error) Alert.alert('Errore', error.message);
+          const { error, status } = await supabase.from('group_members').delete().eq('group_id', group.id).eq('user_id', me!);
+          if (status === 0) Alert.alert('Sei offline', 'Per uscire dal gruppo serve la connessione.');
+          else if (error) Alert.alert('Errore', error.message);
           else router.dismissTo('/');
         },
       },

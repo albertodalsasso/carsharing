@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { SyncStatus } from '@/components/sync-status';
 import { Body, Button, Card, Loading, Notice, Row, Title, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
@@ -11,8 +12,15 @@ export default function Dashboard() {
   const t = useTheme();
   const g = useGroup();
   const me = useAuth().session?.user.id;
-  if (g.loading) return <Loading />;
-  if (g.error) return <View style={{ padding: 16 }}><Notice>{g.error}</Notice></View>;
+  if (g.loading && !g.group) return <Loading />;
+  if (!g.group) {
+    return (
+      <View style={{ padding: 16, gap: 12 }}>
+        <Notice>{g.error ?? 'Servono la connessione e un primo caricamento per vedere questo gruppo.'}</Notice>
+        <Button title="Riprova" variant="secondary" onPress={g.refresh} />
+      </View>
+    );
+  }
 
   const groupId = g.group!.id;
   const activeCars = g.cars.filter((c) => !c.archived);
@@ -23,6 +31,9 @@ export default function Dashboard() {
       contentContainerStyle={{ padding: 16, gap: 12 }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={g.refresh} />}
     >
+      <SyncStatus />
+      {g.error && <Notice>{g.error}</Notice>}
+
       {/* Stato auto */}
       {activeCars.length === 0 && (
         <Notice>Nessuna auto nel gruppo. Aggiungila dalla scheda “Auto e gruppo”.</Notice>
@@ -40,6 +51,7 @@ export default function Dashboard() {
               {open
                 ? `In uso da ${g.memberName(open.user_id)} · partenza ${km(open.start_km)}`
                 : `Libera · ultimo km ${km(g.lastKm(car.id))}`}
+              {open?.pending ? ' · ⏳ in attesa di invio' : ''}
             </Body>
             <Button
               title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}

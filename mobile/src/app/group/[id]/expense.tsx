@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { Button, Card, Chips, Field, parseDecimal, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
-import { supabase } from '@/lib/supabase';
+import { insertRow } from '@/lib/outbox';
 import { EXPENSE_CATEGORIES, type ExpenseCategory } from '@/lib/types';
 
 const todayIt = () => new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -37,17 +37,21 @@ export default function ExpenseScreen() {
 
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from('expenses').insert({
-      car_id: carId,
-      paid_by: paidBy,
-      amount: Math.round(value * 100) / 100,
-      category,
-      spent_on: iso,
-      description: description.trim() || null,
-    });
-    setBusy(false);
-    if (error) Alert.alert('Errore', error.message);
-    else router.back();
+    try {
+      await insertRow(g.group!.id, 'expenses', {
+        car_id: carId,
+        paid_by: paidBy,
+        amount: Math.round(value * 100) / 100,
+        category,
+        spent_on: iso,
+        description: description.trim() || null,
+      });
+      router.back();
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

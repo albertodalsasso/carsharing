@@ -19,6 +19,17 @@ saldo          = pagato − quota + rimborsi versati − rimborsi ricevuti
 
 La logica sta in `mobile/src/lib/settlement.ts` ed è coperta dai test (`npm test`).
 
+## Funzionamento offline
+
+- Ogni gruppo viene salvato sul telefono, quindi conguaglio e storico si vedono anche senza rete. Un avviso indica quando sono stati aggiornati l'ultima volta.
+- Viaggi, spese, rimborsi e auto inseriti offline finiscono in una coda sul telefono (`mobile/src/lib/outbox.ts`). Compaiono subito con l'etichetta "in attesa" e vengono inviati in ordine appena torna la connessione.
+- I nuovi movimenti hanno un identificativo generato dal telefono. Così si può avviare e chiudere un viaggio da offline, e un invio ripetuto non crea duplicati.
+- Se il server rifiuta un movimento, l'app lo segnala con il motivo e offre **Riprova** o **Scarta**. Succede ad esempio se un altro familiare ha già avviato un viaggio sulla stessa auto.
+- Restano solo online la creazione di un gruppo, l'ingresso con codice e l'uscita dal gruppo.
+- All'uscita dall'account i dati salvati sul telefono vengono cancellati. Se ci sono movimenti non inviati, l'app avvisa prima.
+
+La logica della coda sta in `mobile/src/lib/offline.ts` ed è coperta dai test.
+
 ## Struttura
 
 ```

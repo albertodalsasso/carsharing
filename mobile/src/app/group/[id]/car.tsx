@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { Button, Card, Field, Screen } from '@/components/ui';
 import { useGroup } from '@/lib/group-data';
-import { supabase } from '@/lib/supabase';
+import { insertRow } from '@/lib/outbox';
 
 export default function CarScreen() {
   const g = useGroup();
@@ -15,15 +15,20 @@ export default function CarScreen() {
 
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from('cars').insert({
-      group_id: g.group!.id,
-      name: name.trim(),
-      plate: plate.trim().toUpperCase() || null,
-      initial_km: initialKm,
-    });
-    setBusy(false);
-    if (error) Alert.alert('Errore', error.message);
-    else router.back();
+    try {
+      await insertRow(g.group!.id, 'cars', {
+        group_id: g.group!.id,
+        name: name.trim(),
+        plate: plate.trim().toUpperCase() || null,
+        initial_km: initialKm,
+        created_at: new Date().toISOString(),
+      });
+      router.back();
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { Body, Button, Card, Chips, Field, Notice, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
-import { supabase } from '@/lib/supabase';
+import { deleteRow, insertRow, updateRow } from '@/lib/outbox';
 
 type Mode = 'start' | 'full';
 
@@ -40,9 +40,17 @@ export default function TripScreen() {
     setEndKm('');
   };
 
-  const done = (msg?: string) => {
-    if (msg) Alert.alert('Errore', msg);
-    else router.back();
+  const groupId = g.group!.id;
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+      router.back();
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // ---- Chiusura di un viaggio aperto ----
@@ -50,18 +58,17 @@ export default function TripScreen() {
     const end = parseKm(endKm);
     const closeTrip = async () => {
       if (end - open.start_km > 2000 && !(await confirm('Controlla i km', `Risultano ${end - open.start_km} km: confermi?`))) return;
-      setBusy(true);
-      const { error } = await supabase
-        .from('trips')
-        .update({ end_km: end, ended_at: new Date().toISOString(), note: note.trim() || open.note })
-        .eq('id', open.id);
-      setBusy(false);
-      done(error?.message);
+      await run(() =>
+        updateRow(groupId, 'trips', open.id, {
+          end_km: end,
+          ended_at: new Date().toISOString(),
+          note: note.trim() || open.note,
+        }),
+      );
     };
     const cancelTrip = async () => {
       if (!(await confirm('Annulla viaggio', 'Il viaggio aperto verrà eliminato.'))) return;
-      const { error } = await supabase.from('trips').delete().eq('id', open.id);
-      done(error?.message);
+      await run(() => deleteRow(groupId, 'trips', open.id));
     };
     return (
       <Screen>
@@ -107,18 +114,18 @@ export default function TripScreen() {
       );
       if (!ok) return;
     }
-    setBusy(true);
     const now = new Date().toISOString();
-    const { error } = await supabase.from('trips').insert({
-      car_id: carId,
-      user_id: driver,
-      start_km: start,
-      end_km: mode === 'full' ? end : null,
-      ended_at: mode === 'full' ? now : null,
-      note: note.trim() || null,
-    });
-    setBusy(false);
-    done(error?.message);
+    await run(() =>
+      insertRow(groupId, 'trips', {
+        car_id: carId,
+        user_id: driver,
+        start_km: start,
+        end_km: mode === 'full' ? end : null,
+        started_at: now,
+        ended_at: mode === 'full' ? now : null,
+        note: note.trim() || null,
+      }),
+    );
   };
 
   return (

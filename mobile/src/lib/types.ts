@@ -15,6 +15,8 @@ export interface Member {
 
 export interface Car {
   id: string;
+  /** true se la modifica è ancora in coda sul telefono */
+  pending?: boolean;
   group_id: string;
   name: string;
   plate: string | null;
@@ -24,6 +26,8 @@ export interface Car {
 
 export interface Trip {
   id: string;
+  /** true se la modifica è ancora in coda sul telefono */
+  pending?: boolean;
   car_id: string;
   group_id: string;
   user_id: string;
@@ -49,6 +53,8 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export interface Expense {
   id: string;
+  /** true se la modifica è ancora in coda sul telefono */
+  pending?: boolean;
   car_id: string;
   group_id: string;
   paid_by: string;
@@ -61,6 +67,8 @@ export interface Expense {
 
 export interface Settlement {
   id: string;
+  /** true se la modifica è ancora in coda sul telefono */
+  pending?: boolean;
   group_id: string;
   from_user: string;
   to_user: string;
