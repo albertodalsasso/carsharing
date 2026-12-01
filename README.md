@@ -30,7 +30,7 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
 
 ## Avvio
 
-1. **Supabase**: crea un progetto su https://supabase.com ed esegui `supabase/migrations/20261201000000_init.sql`. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
+1. **Supabase**: crea un progetto su https://supabase.com ed esegui, in ordine, i file di `supabase/migrations/`: prima `20261201000000_init.sql`, poi `20261201000001_grants.sql`. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
 2. **Configurazione app**:
    ```bash
    cd mobile
