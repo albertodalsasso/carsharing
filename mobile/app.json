@@ -36,7 +36,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#1565C0"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "familycars",
     "experiments": {

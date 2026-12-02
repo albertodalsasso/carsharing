@@ -11,24 +11,9 @@ export interface BookingLike {
   ends_at: string;
 }
 
-/** "8:30", "08.30", "830" → minuti dalla mezzanotte; null se non valido */
-export function parseTime(s: string): number | null {
-  const m = s.trim().match(/^(\d{1,2})(?:[:.,]?(\d{2}))?$/);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = m[2] == null ? 0 : Number(m[2]);
-  if (h > 23 || min > 59) return null;
-  return h * 60 + min;
-}
-
 /** Mezzanotte locale del giorno `offset` giorni dopo `now` */
 export function dayStart(now: Date, offset = 0): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-}
-
-/** Giorno (mezzanotte locale) + minuti → istante */
-export function atTime(day: Date, minutes: number): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
 }
 
 export const overlaps = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) => aStart < bEnd && bStart < aEnd;

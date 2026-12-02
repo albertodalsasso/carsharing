@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atTime, conflicts, current, dayLabel, dayStart, formatRange, parseTime, upcoming } from './booking.ts';
+import { conflicts, current, dayLabel, formatRange, upcoming } from './booking.ts';
 
 // Martedì 2 dicembre 2026, 10:00 ora locale
 const NOW = new Date(2026, 11, 2, 10, 0);
@@ -12,24 +12,6 @@ const b = (id: string, start: string, end: string, car = 'c1', user = 'u1') => (
   user_id: user,
   starts_at: start,
   ends_at: end,
-});
-
-test('orari scritti in vari modi', () => {
-  assert.equal(parseTime('8:30'), 510);
-  assert.equal(parseTime('08.30'), 510);
-  assert.equal(parseTime('830'), 510);
-  assert.equal(parseTime('14'), 840);
-  assert.equal(parseTime('0:00'), 0);
-  assert.equal(parseTime('24:00'), null);
-  assert.equal(parseTime('9:75'), null);
-  assert.equal(parseTime('ciao'), null);
-});
-
-test('giorno + ora nell’ora locale', () => {
-  const d = atTime(dayStart(NOW, 1), 510);
-  assert.equal(d.getDate(), 3);
-  assert.equal(d.getHours(), 8);
-  assert.equal(d.getMinutes(), 30);
 });
 
 test('sovrapposizioni: gli estremi che si toccano non sono un conflitto', () => {
