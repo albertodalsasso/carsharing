@@ -1,10 +1,11 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, RefreshControl, ScrollView, Text } from 'react-native';
+import { Alert, AppState, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { Body, Button, Card, Notice, Row, Title, useBottomSpace, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { readCache, writeCache } from '@/lib/cache';
-import { openTrips, type Row as DataRow } from '@/lib/offline';
+import { current, formatRange, upcoming, type BookingLike } from '@/lib/booking';
+import { openTrips, withPending, type Row as DataRow } from '@/lib/offline';
 import { setOnline, useOutbox } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 import type { Group } from '@/lib/types';
@@ -19,6 +20,8 @@ interface HomeData {
   cars: SharedCar[];
   /** viaggi aperti di tutte le auto */
   trips: DataRow[];
+  /** prenotazioni non ancora finite di tutte le auto */
+  bookings?: DataRow[];
 }
 
 const CACHE_KEY = 'home:v2';
@@ -33,14 +36,16 @@ export default function Home() {
   const bottom = useBottomSpace();
 
   const load = useCallback(async () => {
-    const [g, tr] = await Promise.all([
+    const startedAt = new Date().toISOString();
+    const [g, tr, bk] = await Promise.all([
       supabase
         .from('groups')
         .select('id, name, invite_code, created_by, cars(id, name, plate), group_members(user_id, profiles(display_name))')
         .order('created_at'),
       supabase.from('trips').select('id, group_id, car_id, user_id, start_km, end_km').is('end_km', null),
+      supabase.from('bookings').select('id, group_id, car_id, user_id, starts_at, ends_at').gt('ends_at', startedAt),
     ]);
-    if (g.status === 0 || tr.status === 0) {
+    if (g.status === 0 || tr.status === 0 || bk.status === 0) {
       // Offline: restano i dati salvati sul telefono
       setOffline(true);
       setOnline(false);
@@ -49,9 +54,13 @@ export default function Home() {
     }
     setOffline(false);
     setOnline(true);
-    const error = g.error ?? tr.error;
+    const error = g.error ?? tr.error ?? bk.error;
     if (error) return Alert.alert('Errore', error.message);
-    const next: HomeData = { cars: (g.data ?? []) as unknown as SharedCar[], trips: (tr.data ?? []) as DataRow[] };
+    const next: HomeData = {
+      cars: (g.data ?? []) as unknown as SharedCar[],
+      trips: (tr.data ?? []) as DataRow[],
+      bookings: (bk.data ?? []) as DataRow[],
+    };
     setData(next);
     writeCache(userId, CACHE_KEY, next);
   }, [userId]);
@@ -69,7 +78,10 @@ export default function Home() {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void load(), 250);
     };
-    const channel = supabase.channel('home-trips').on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, schedule);
+    const channel = supabase
+      .channel('home-trips')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, schedule);
     channel.subscribe();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && schedule());
     return () => {
@@ -84,6 +96,15 @@ export default function Home() {
     () => openTrips(data?.trips ?? [], outbox.ops.filter((o) => o.userId === userId)),
     [data, outbox.ops, userId],
   );
+  const bookings = useMemo(
+    () =>
+      upcoming(
+        withPending('bookings', data?.bookings ?? [], outbox.ops.filter((o) => o.userId === userId)) as unknown as BookingLike[],
+        new Date(),
+      ),
+    [data, outbox.ops, userId],
+  );
+  const now = new Date();
 
   const add = () => router.push('/add');
 
@@ -112,6 +133,10 @@ export default function Home() {
           ? share.group_members.find((m) => m.user_id === trip.user_id)?.profiles?.display_name ?? 'Ex partecipante'
           : null;
         const mine = trip?.user_id === userId;
+        const nameOf = (id: string) =>
+          id === userId ? 'te' : (share.group_members.find((m) => m.user_id === id)?.profiles?.display_name ?? 'Ex partecipante');
+        // Prenotazione in corso, altrimenti la prossima
+        const booking = current(bookings, car.id, now) ?? bookings.find((b) => b.car_id === car.id);
         const openCar = () => router.push({ pathname: '/group/[id]', params: { id: share.id } });
         return (
           <Pressable key={share.id} onPress={openCar} accessibilityRole="button" accessibilityHint="Apre conguaglio, movimenti e impostazioni">
@@ -124,11 +149,27 @@ export default function Home() {
                 {trip ? `In uso da ${mine ? 'te' : driver} · partenza ${km(trip.start_km as number)}` : 'Libera'}
                 {trip?.pending ? ' · ⏳ in attesa di invio' : ''}
               </Body>
-              <Button
-                title={trip ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
-                variant={trip ? 'primary' : 'secondary'}
-                onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: share.id } })}
-              />
+              {booking && (
+                <Body muted>
+                  📅 Prenotata da {nameOf(booking.user_id)} · {formatRange(booking.starts_at, booking.ends_at, now)}
+                </Body>
+              )}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title={trip ? (mine ? 'Termina viaggio' : 'Chiudi viaggio') : 'Inizia viaggio'}
+                    variant={trip ? 'primary' : 'secondary'}
+                    onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: share.id } })}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    title="Prenota"
+                    variant="secondary"
+                    onPress={() => router.push({ pathname: '/group/[id]/booking', params: { id: share.id } })}
+                  />
+                </View>
+              </View>
             </Card>
           </Pressable>
         );

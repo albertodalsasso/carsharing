@@ -15,7 +15,7 @@ import {
 } from './offline.ts';
 
 const G = 'g1';
-const empty = (): Tables => ({ trips: [], expenses: [], settlements: [], cars: [] });
+const empty = (): Tables => ({ trips: [], expenses: [], settlements: [], cars: [], bookings: [] });
 let n = 0;
 const op = (p: Partial<PendingOp> & Pick<PendingOp, 'table' | 'kind' | 'rowId'>): PendingOp => ({
   id: `op${++n}`,

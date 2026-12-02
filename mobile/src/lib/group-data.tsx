@@ -4,9 +4,10 @@ import { useAuth } from './auth';
 import { readCache, writeCache } from './cache';
 import { applyPending, type PendingOp, type Tables } from './offline';
 import { flush, prune, setOnline, useOutbox } from './outbox';
+import { upcoming } from './booking';
 import { computeSettlement, findOdometerGaps, type SettlementResult } from './settlement';
 import { supabase } from './supabase';
-import type { Car, Expense, Group, Member, Settlement, Trip } from './types';
+import type { Booking, Car, Expense, Group, Member, Settlement, Trip } from './types';
 
 interface Snapshot {
   group: Group;
@@ -15,6 +16,8 @@ interface Snapshot {
   trips: Trip[];
   expenses: Expense[];
   settlements: Settlement[];
+  /** prenotazioni non ancora finite al momento dello scaricamento */
+  bookings?: Booking[];
   /** quando i dati sono stati scaricati dal server */
   fetchedAt: string;
 }
@@ -28,6 +31,8 @@ export interface GroupData {
   trips: Trip[];
   expenses: Expense[];
   settlements: Settlement[];
+  /** prenotazioni non ancora finite, dalla più vicina */
+  bookings: Booking[];
   loading: boolean;
   error: string | null;
   /** false se l'ultimo tentativo di contattare il server è fallito per la rete */
@@ -50,7 +55,7 @@ export interface GroupData {
 
 const Ctx = createContext<GroupData | null>(null);
 
-const REALTIME_TABLES = ['trips', 'expenses', 'settlements', 'cars', 'group_members'] as const;
+const REALTIME_TABLES = ['trips', 'expenses', 'settlements', 'cars', 'group_members', 'bookings'] as const;
 
 export function GroupDataProvider({ groupId, children }: { groupId: string; children: ReactNode }) {
   const userId = useAuth().session?.user.id ?? '';
@@ -62,15 +67,16 @@ export function GroupDataProvider({ groupId, children }: { groupId: string; chil
 
   const refresh = useCallback(async () => {
     const startedAt = new Date().toISOString();
-    const [g, m, c, t, e, s] = await Promise.all([
+    const [g, m, c, t, e, s, b] = await Promise.all([
       supabase.from('groups').select('*').eq('id', groupId).single(),
       supabase.from('group_members').select('user_id, role, profiles(display_name)').eq('group_id', groupId),
       supabase.from('cars').select('*').eq('group_id', groupId).order('created_at'),
       supabase.from('trips').select('*').eq('group_id', groupId).order('started_at', { ascending: false }),
       supabase.from('expenses').select('*').eq('group_id', groupId).order('spent_on', { ascending: false }),
       supabase.from('settlements').select('*').eq('group_id', groupId).order('paid_on', { ascending: false }),
+      supabase.from('bookings').select('*').eq('group_id', groupId).gt('ends_at', startedAt).order('starts_at'),
     ]);
-    const results = [g, m, c, t, e, s];
+    const results = [g, m, c, t, e, s, b];
     const failed = results.find((r) => r.error);
     if (failed) {
       if (failed.status === 0 || failed.status >= 500) {
@@ -93,6 +99,7 @@ export function GroupDataProvider({ groupId, children }: { groupId: string; chil
         trips: (t.data ?? []) as Trip[],
         expenses: ((e.data ?? []) as Expense[]).map((x) => ({ ...x, amount: Number(x.amount) })),
         settlements: ((s.data ?? []) as Settlement[]).map((x) => ({ ...x, amount: Number(x.amount) })),
+        bookings: (b.data ?? []) as Booking[],
         fetchedAt: new Date().toISOString(),
       };
       setSnapshot(next);
@@ -152,12 +159,14 @@ export function GroupDataProvider({ groupId, children }: { groupId: string; chil
       expenses: (snapshot?.expenses ?? []) as any,
       settlements: (snapshot?.settlements ?? []) as any,
       cars: (snapshot?.cars ?? []) as any,
+      bookings: (snapshot?.bookings ?? []) as any,
     };
     const merged = applyPending(base, groupOps, groupId);
     const cars = merged.cars as unknown as Car[];
     const trips = (merged.trips as unknown as Trip[]).slice().sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
     const expenses = merged.expenses as unknown as Expense[];
     const settlements = merged.settlements as unknown as Settlement[];
+    const bookings = upcoming(merged.bookings as unknown as Booking[], new Date());
     const members = snapshot?.members ?? [];
 
     const result = computeSettlement(
@@ -176,6 +185,7 @@ export function GroupDataProvider({ groupId, children }: { groupId: string; chil
       trips,
       expenses,
       settlements,
+      bookings,
       loading,
       error,
       online: outbox.online,

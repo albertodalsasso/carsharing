@@ -25,6 +25,7 @@ export default function GroupTabs() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Conguaglio', tabBarIcon: icon('€') }} />
+      <Tabs.Screen name="bookings" options={{ title: 'Prenotazioni', tabBarIcon: icon('📅') }} />
       <Tabs.Screen name="history" options={{ title: 'Movimenti', tabBarIcon: icon('☰') }} />
       <Tabs.Screen name="settings" options={{ title: 'Impostazioni', tabBarIcon: icon('⚙') }} />
     </Tabs>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { Body, Button, Card, Chips, Field, Loading, Notice, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { current, hhmm } from '@/lib/booking';
 import { useGroup } from '@/lib/group-data';
 import { deleteRow, insertRow, updateRow } from '@/lib/outbox';
 
@@ -112,6 +113,14 @@ function TripForm() {
 
   const save = async () => {
     if (!carId) return;
+    const booked = mode === 'start' ? current(g.bookings, carId, new Date()) : undefined;
+    if (booked && booked.user_id !== driver) {
+      const ok = await confirm(
+        'Auto prenotata',
+        `L’auto è prenotata da ${g.memberName(booked.user_id)} fino alle ${hhmm(new Date(booked.ends_at))}. Iniziare comunque il viaggio?`,
+      );
+      if (!ok) return;
+    }
     if (last > 0 && start < last) {
       if (!(await confirm('Km inferiori all’ultima lettura', `L’ultima lettura registrata è ${last} km. Confermi ${start}?`))) return;
     } else if (last > 0 && start > last) {

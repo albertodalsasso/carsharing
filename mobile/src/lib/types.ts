@@ -65,6 +65,20 @@ export interface Expense {
   created_by: string;
 }
 
+export interface Booking {
+  id: string;
+  /** true se la modifica è ancora in coda sul telefono */
+  pending?: boolean;
+  car_id: string;
+  group_id: string;
+  /** per chi è la prenotazione */
+  user_id: string;
+  starts_at: string;
+  ends_at: string;
+  note: string | null;
+  created_by: string;
+}
+
 export interface Settlement {
   id: string;
   /** true se la modifica è ancora in coda sul telefono */

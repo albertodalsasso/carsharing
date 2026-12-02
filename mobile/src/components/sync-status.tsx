@@ -9,6 +9,7 @@ const TABLE_LABEL: Record<PendingOp['table'], string> = {
   expenses: 'Spesa',
   settlements: 'Rimborso',
   cars: 'Auto',
+  bookings: 'Prenotazione',
 };
 const KIND_LABEL: Record<PendingOp['kind'], string> = {
   insert: 'nuovo',

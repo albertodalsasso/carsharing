@@ -19,10 +19,19 @@ saldo          = pagato − quota + rimborsi versati − rimborsi ricevuti
 
 La logica sta in `mobile/src/lib/settlement.ts` ed è coperta dai test (`npm test`).
 
+## Prenotazioni
+
+- Chi condivide un'auto può prenotarla per sé o per un altro partecipante, indicando giorno e ora di inizio e di fine. Si prenota dal pulsante **Prenota** in home o nella scheda **Prenotazioni** dell'auto.
+- Due prenotazioni della stessa auto non possono sovrapporsi: lo impedisce il database (vincolo `bookings_no_overlap`), anche per le prenotazioni fatte offline e inviate dopo. Una prenotazione può iniziare esattamente quando finisce la precedente.
+- In home e nel conguaglio compare la prenotazione in corso o la prossima. Se si inizia un viaggio mentre l'auto è prenotata da un altro, l'app chiede conferma ma non lo impedisce.
+- Una prenotazione la annulla chi l'ha fatta, la persona per cui è stata fatta o l'amministratore dell'auto.
+
+La logica di date e sovrapposizioni sta in `mobile/src/lib/booking.ts` ed è coperta dai test.
+
 ## Funzionamento offline
 
 - Ogni auto viene salvata sul telefono, quindi conguaglio e storico si vedono anche senza rete. Un avviso indica quando sono stati aggiornati l'ultima volta.
-- Viaggi, spese, rimborsi e modifiche a nome e targa dell'auto fatti offline finiscono in una coda sul telefono (`mobile/src/lib/outbox.ts`). Compaiono subito con l'etichetta "in attesa" e vengono inviati in ordine appena torna la connessione.
+- Viaggi, spese, rimborsi, prenotazioni e modifiche a nome e targa dell'auto fatti offline finiscono in una coda sul telefono (`mobile/src/lib/outbox.ts`). Compaiono subito con l'etichetta "in attesa" e vengono inviati in ordine appena torna la connessione.
 - I nuovi movimenti hanno un identificativo generato dal telefono. Così si può avviare e chiudere un viaggio da offline, e un invio ripetuto non crea duplicati.
 - Se il server rifiuta un movimento, l'app lo segnala con il motivo e offre **Riprova** o **Scarta**. Succede ad esempio se un altro familiare ha già avviato un viaggio sulla stessa auto.
 - Restano solo online l'aggiunta di un'auto, l'ingresso con codice, l'uscita da un'auto condivisa e la sua eliminazione.
@@ -41,7 +50,7 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
 
 ## Avvio
 
-1. **Supabase**: crea un progetto su https://supabase.com ed esegui, in ordine, i file di `supabase/migrations/`: prima `20261201000000_init.sql`, poi `20261201000001_grants.sql`, poi `20261201000002_keepalive.sql`, `20261202000000_delete_group.sql` e infine `20261202000001_auto_condivisa.sql`. Il file keepalive serve al workflow `.github/workflows/supabase-keepalive.yml`, che due volte a settimana evita la pausa per inattività del piano gratuito. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
+1. **Supabase**: crea un progetto su https://supabase.com ed esegui, in ordine, i file di `supabase/migrations/`: prima `20261201000000_init.sql`, poi `20261201000001_grants.sql`, poi `20261201000002_keepalive.sql`, `20261202000000_delete_group.sql`, `20261202000001_auto_condivisa.sql` e infine `20261202000002_prenotazioni.sql`. Il file keepalive serve al workflow `.github/workflows/supabase-keepalive.yml`, che due volte a settimana evita la pausa per inattività del piano gratuito. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
 2. **Configurazione app**:
    ```bash
    cd mobile

@@ -6,7 +6,7 @@
  * vengono applicate ai dati locali, così conguaglio e storico le mostrano subito.
  */
 
-export type OfflineTable = 'trips' | 'expenses' | 'settlements' | 'cars';
+export type OfflineTable = 'trips' | 'expenses' | 'settlements' | 'cars' | 'bookings';
 export type OpKind = 'insert' | 'update' | 'delete';
 
 export interface PendingOp {
@@ -41,6 +41,7 @@ const INSERT_DEFAULTS: Record<OfflineTable, Record<string, unknown>> = {
   expenses: { description: null, category: 'altro' },
   settlements: { note: null },
   cars: { plate: null, initial_km: 0, archived: false },
+  bookings: { note: null },
 };
 
 /**
@@ -80,11 +81,17 @@ export function applyPending<T extends Tables>(tables: T, ops: PendingOp[], grou
  * un viaggio avviato offline risulta aperto, uno chiuso offline non più.
  */
 export function openTrips(trips: Row[], ops: PendingOp[]): Row[] {
-  const groups = new Set([...trips.map((t) => t.group_id as string), ...ops.map((o) => o.groupId)]);
+  return withPending('trips', trips, ops).filter((t) => t.end_km == null);
+}
+
+/** Righe di una tabella di più auto, con le operazioni in coda già applicate */
+export function withPending(table: OfflineTable, rows: Row[], ops: PendingOp[]): Row[] {
+  const groups = new Set([...rows.map((t) => t.group_id as string), ...ops.map((o) => o.groupId)]);
   const out: Row[] = [];
   for (const g of groups) {
-    const tables: Tables = { trips: trips.filter((t) => t.group_id === g), expenses: [], settlements: [], cars: [] };
-    out.push(...applyPending(tables, ops, g).trips.filter((t) => t.end_km == null));
+    const tables: Tables = { trips: [], expenses: [], settlements: [], cars: [], bookings: [] };
+    tables[table] = rows.filter((t) => t.group_id === g);
+    out.push(...applyPending(tables, ops, g)[table]);
   }
   return out;
 }
@@ -102,6 +109,8 @@ export function classifyResponse(status: number, error: { code?: string; message
 export function friendlyError(message: string): string {
   if (message.includes('trips_one_open_per_car')) return 'C’è già un viaggio in corso su quest’auto.';
   if (message.includes('trips_end_after_start')) return 'I km finali sono inferiori a quelli iniziali.';
+  if (message.includes('bookings_no_overlap')) return 'L’auto è già prenotata in quell’orario.';
+  if (message.includes('bookings_end_after_start')) return 'La fine della prenotazione è prima dell’inizio.';
   if (message.includes('row-level security')) return 'Non hai i permessi per questa operazione (forse non condividi più questa auto).';
   return message;
 }

@@ -4,6 +4,7 @@ import { SyncStatus } from '@/components/sync-status';
 import { Body, Button, Card, Loading, Notice, Row, Title, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
+import { current, formatRange } from '@/lib/booking';
 import { formatEuro } from '@/lib/settlement';
 
 const km = (n: number) => `${n.toLocaleString('it-IT')} km`;
@@ -26,6 +27,9 @@ export default function Dashboard() {
   const car = g.car;
   const open = car ? g.openTrip(car.id) : undefined;
   const mine = open && open.user_id === me;
+  const now = new Date();
+  // Prenotazione in corso, altrimenti la prossima
+  const booking = car ? (current(g.bookings, car.id, now) ?? g.bookings[0]) : undefined;
 
   return (
     <ScrollView
@@ -50,11 +54,28 @@ export default function Dashboard() {
               : `Libera · ultimo km ${km(g.lastKm(car.id))}`}
             {open?.pending ? ' · ⏳ in attesa di invio' : ''}
           </Body>
-          <Button
-            title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
-            variant={open ? 'primary' : 'secondary'}
-            onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: groupId } })}
-          />
+          {booking && (
+            <Body muted>
+              📅 Prenotata da {booking.user_id === me ? 'te' : g.memberName(booking.user_id)} ·{' '}
+              {formatRange(booking.starts_at, booking.ends_at, now)}
+            </Body>
+          )}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
+                variant={open ? 'primary' : 'secondary'}
+                onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: groupId } })}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Prenota"
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/group/[id]/booking', params: { id: groupId } })}
+              />
+            </View>
+          </View>
         </Card>
       )}
 
