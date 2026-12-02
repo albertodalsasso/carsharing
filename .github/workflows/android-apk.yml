@@ -32,6 +32,9 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      # Facoltativi: senza, l'APK funziona ma non riceve notifiche push
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
 
     steps:
       - name: Controlla i secrets
@@ -75,6 +78,15 @@ jobs:
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Configurazione notifiche push
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          fi
+          if [ -z "$GOOGLE_SERVICES_JSON" ] || [ -z "$EAS_PROJECT_ID" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON o EAS_PROJECT_ID mancanti: l'APK non riceverà notifiche push"
+          fi
 
       - name: Genera il progetto Android
         run: npx expo prebuild --platform android --no-install

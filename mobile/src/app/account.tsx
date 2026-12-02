@@ -4,6 +4,7 @@ import { Body, Button, Card, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { clearCache } from '@/lib/cache';
 import { clearUser, unsentCount } from '@/lib/outbox';
+import { unregisterPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 
 /** Menu della home: operazioni una tantum e uscita, tenute fuori dalla home per non premerle per sbaglio */
@@ -24,6 +25,7 @@ export default function MenuScreen() {
         onPress: async () => {
           clearUser(user.id);
           clearCache(user.id);
+          await unregisterPush().catch(() => {});
           await supabase.auth.signOut();
         },
       },

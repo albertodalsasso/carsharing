@@ -4,7 +4,7 @@ import { SyncStatus } from '@/components/sync-status';
 import { Body, Button, Card, Loading, Notice, Row, Title, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
-import { current, formatRange } from '@/lib/booking';
+import { currentOrNext, effectiveStatus, formatRange } from '@/lib/booking';
 import { formatEuro } from '@/lib/settlement';
 
 const km = (n: number) => `${n.toLocaleString('it-IT')} km`;
@@ -28,8 +28,8 @@ export default function Dashboard() {
   const open = car ? g.openTrip(car.id) : undefined;
   const mine = open && open.user_id === me;
   const now = new Date();
-  // Prenotazione in corso, altrimenti la prossima
-  const booking = car ? (current(g.bookings, car.id, now) ?? g.bookings[0]) : undefined;
+  // Prenotazione in corso, altrimenti la prossima (le rifiutate non contano)
+  const booking = car ? currentOrNext(g.bookings, car.id, now) : undefined;
 
   return (
     <ScrollView
@@ -58,6 +58,7 @@ export default function Dashboard() {
             <Body muted>
               📅 Prenotata da {booking.user_id === me ? 'te' : g.memberName(booking.user_id)} ·{' '}
               {formatRange(booking.starts_at, booking.ends_at, now)}
+              {effectiveStatus(booking, now) === 'pending' ? ' · da approvare' : ''}
             </Body>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>

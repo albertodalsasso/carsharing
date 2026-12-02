@@ -2,10 +2,12 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Loading, useTheme } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { usePush } from '@/lib/push';
 
 function RootStack() {
   const { session, loading } = useAuth();
   const t = useTheme();
+  usePush(session?.user.id);
   if (loading) return <Loading />;
   return (
     <Stack

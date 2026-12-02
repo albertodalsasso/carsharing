@@ -40,8 +40,9 @@ const INSERT_DEFAULTS: Record<OfflineTable, Record<string, unknown>> = {
   trips: { end_km: null, ended_at: null, note: null },
   expenses: { description: null, category: 'altro' },
   settlements: { note: null },
-  cars: { plate: null, initial_km: 0, archived: false },
-  bookings: { note: null },
+  cars: { plate: null, initial_km: 0, archived: false, approval_hours: 24 },
+  // Lo stato vero lo decide il server all'arrivo della prenotazione
+  bookings: { note: null, status: 'pending', approval_deadline: null, approved_by: [], rejected_by: null, rejected_at: null, rejection_reason: null },
 };
 
 /**
@@ -111,6 +112,8 @@ export function friendlyError(message: string): string {
   if (message.includes('trips_end_after_start')) return 'I km finali sono inferiori a quelli iniziali.';
   if (message.includes('bookings_no_overlap')) return 'L’auto è già prenotata in quell’orario.';
   if (message.includes('bookings_end_after_start')) return 'La fine della prenotazione è prima dell’inizio.';
+  if (message.includes('bookings_rejection_reason_required')) return 'Indica il motivo del rifiuto.';
+  if (message.includes('permission denied for table bookings')) return 'Non hai i permessi per modificare questa prenotazione.';
   if (message.includes('row-level security')) return 'Non hai i permessi per questa operazione (forse non condividi più questa auto).';
   return message;
 }

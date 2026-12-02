@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { DateTimeField } from '@/components/date-time-field';
 import { Body, Button, Card, Chips, Field, Loading, Notice, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { conflicts, formatRange, hhmm } from '@/lib/booking';
+import { approvers, conflicts, formatRange, hhmm } from '@/lib/booking';
 import { useGroup } from '@/lib/group-data';
 import { insertRow } from '@/lib/outbox';
 
@@ -69,6 +69,8 @@ function BookingForm() {
     }
   };
 
+  // Chi riceverà la richiesta di approvazione
+  const toApprove = car.approval_hours > 0 ? approvers({ created_by: me, user_id: who }, g.members.map((m) => m.user_id)) : [];
   const members = g.members.map((m) => ({ value: m.user_id, label: m.user_id === me ? `${m.display_name} (tu)` : m.display_name }));
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -93,6 +95,13 @@ function BookingForm() {
       </Card>
 
       <Card>
+        {toApprove.length > 0 && (
+          <Body muted>
+            {toApprove.map(g.memberName).join(', ')} {toApprove.length === 1 ? 'riceverà' : 'riceveranno'} una notifica e{' '}
+            {toApprove.length === 1 ? 'potrà' : 'potranno'} rifiutarla entro {car.approval_hours === 1 ? '1 ora' : `${car.approval_hours} ore`}{' '}
+            (al massimo fino all’inizio). Senza rifiuti vale come approvata.
+          </Body>
+        )}
         <Field label="Nota (facoltativa)" value={note} onChangeText={setNote} placeholder="es. gita al lago" />
         <Button title="Prenota" onPress={save} loading={busy} disabled={!valid} />
       </Card>

@@ -14,6 +14,7 @@ export default function Settings() {
   // null finché l'utente non modifica il campo: si mostra il valore attuale
   const [name, setName] = useState<string | null>(null);
   const [plate, setPlate] = useState<string | null>(null);
+  const [hours, setHours] = useState<string | null>(null);
   if (!g.group || !g.car) return <Loading />;
   const group = g.group;
   const car = g.car;
@@ -21,14 +22,19 @@ export default function Settings() {
 
   const newName = (name ?? car.name).trim();
   const newPlate = (plate ?? car.plate ?? '').trim().toUpperCase();
-  const changed = newName !== car.name || newPlate !== (car.plate ?? '');
+  // ?? 24: auto salvata sul telefono prima dell'approvazione delle prenotazioni
+  const currentHours = car.approval_hours ?? 24;
+  const newHours = hours == null ? currentHours : Number(hours.trim());
+  const hoursOk = Number.isInteger(newHours) && newHours >= 0 && newHours <= 168 && (hours == null || hours.trim() !== '');
+  const changed = newName !== car.name || newPlate !== (car.plate ?? '') || newHours !== currentHours;
 
   // Passa dalla coda: funziona anche offline
   const save = async () => {
     try {
-      await updateRow(group.id, 'cars', car.id, { name: newName, plate: newPlate || null });
+      await updateRow(group.id, 'cars', car.id, { name: newName, plate: newPlate || null, approval_hours: newHours });
       setName(null);
       setPlate(null);
+      setHours(null);
     } catch (e) {
       Alert.alert('Errore', (e as Error).message);
     }
@@ -89,13 +95,34 @@ export default function Settings() {
               onChangeText={setPlate}
               autoCapitalize="characters"
             />
-            <Button title="Salva" variant="secondary" onPress={save} disabled={!newName || !changed} />
+            <Field
+              label="Ore per rifiutare una prenotazione"
+              value={hours ?? String(currentHours)}
+              onChangeText={setHours}
+              keyboardType="number-pad"
+              maxLength={3}
+              hint={
+                hoursOk
+                  ? newHours === 0
+                    ? 'Le prenotazioni valgono subito, senza approvazione degli altri.'
+                    : 'Se nessuno rifiuta entro questo tempo (o prima dell’inizio), la prenotazione vale come approvata.'
+                  : 'Da 0 a 168 ore (una settimana).'
+              }
+            />
+            <Button title="Salva" variant="secondary" onPress={save} disabled={!newName || !changed || !hoursOk} />
           </>
         ) : (
-          <Body>
-            {car.name}
-            {car.plate ? ` · ${car.plate}` : ''}
-          </Body>
+          <>
+            <Body>
+              {car.name}
+              {car.plate ? ` · ${car.plate}` : ''}
+            </Body>
+            <Body muted>
+              {currentHours === 0
+                ? 'Le prenotazioni valgono subito, senza approvazione.'
+                : `Una prenotazione si può rifiutare entro ${currentHours === 1 ? '1 ora' : `${currentHours} ore`}, poi vale come approvata.`}
+            </Body>
+          </>
         )}
       </Card>
 

@@ -22,6 +22,8 @@ export interface Car {
   plate: string | null;
   initial_km: number;
   archived: boolean;
+  /** ore entro cui gli altri partecipanti possono rifiutare una prenotazione (0 = nessuna approvazione) */
+  approval_hours: number;
 }
 
 export interface Trip {
@@ -77,7 +79,19 @@ export interface Booking {
   ends_at: string;
   note: string | null;
   created_by: string;
+  /** stato salvato: "pending" con la scadenza passata vale come approvata (tacito assenso), vedi effectiveStatus */
+  status: BookingStatus;
+  /** entro quando si può rifiutare */
+  approval_deadline: string | null;
+  /** chi ha approvato esplicitamente */
+  approved_by: string[];
+  rejected_by: string | null;
+  rejected_at: string | null;
+  /** motivo indicato da chi ha rifiutato */
+  rejection_reason: string | null;
 }
+
+export type BookingStatus = 'pending' | 'approved' | 'rejected';
 
 export interface Settlement {
   id: string;

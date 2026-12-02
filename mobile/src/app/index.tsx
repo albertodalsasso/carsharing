@@ -4,7 +4,7 @@ import { Alert, AppState, Pressable, RefreshControl, ScrollView, Text, View } fr
 import { Body, Button, Card, Notice, Row, Title, useBottomSpace, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { readCache, writeCache } from '@/lib/cache';
-import { current, formatRange, upcoming, type BookingLike } from '@/lib/booking';
+import { currentOrNext, effectiveStatus, formatRange, upcoming, type BookingLike } from '@/lib/booking';
 import { openTrips, withPending, type Row as DataRow } from '@/lib/offline';
 import { setOnline, useOutbox } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +43,7 @@ export default function Home() {
         .select('id, name, invite_code, created_by, cars(id, name, plate), group_members(user_id, profiles(display_name))')
         .order('created_at'),
       supabase.from('trips').select('id, group_id, car_id, user_id, start_km, end_km').is('end_km', null),
-      supabase.from('bookings').select('id, group_id, car_id, user_id, starts_at, ends_at').gt('ends_at', startedAt),
+      supabase.from('bookings').select('id, group_id, car_id, user_id, starts_at, ends_at, status, approval_deadline').gt('ends_at', startedAt),
     ]);
     if (g.status === 0 || tr.status === 0 || bk.status === 0) {
       // Offline: restano i dati salvati sul telefono
@@ -135,8 +135,8 @@ export default function Home() {
         const mine = trip?.user_id === userId;
         const nameOf = (id: string) =>
           id === userId ? 'te' : (share.group_members.find((m) => m.user_id === id)?.profiles?.display_name ?? 'Ex partecipante');
-        // Prenotazione in corso, altrimenti la prossima
-        const booking = current(bookings, car.id, now) ?? bookings.find((b) => b.car_id === car.id);
+        // Prenotazione in corso, altrimenti la prossima (le rifiutate non contano)
+        const booking = currentOrNext(bookings, car.id, now);
         const openCar = () => router.push({ pathname: '/group/[id]', params: { id: share.id } });
         return (
           <Pressable key={share.id} onPress={openCar} accessibilityRole="button" accessibilityHint="Apre conguaglio, movimenti e impostazioni">
@@ -152,6 +152,7 @@ export default function Home() {
               {booking && (
                 <Body muted>
                   📅 Prenotata da {nameOf(booking.user_id)} · {formatRange(booking.starts_at, booking.ends_at, now)}
+                  {effectiveStatus(booking, now) === 'pending' ? ' · da approvare' : ''}
                 </Body>
               )}
               <View style={{ flexDirection: 'row', gap: 8 }}>

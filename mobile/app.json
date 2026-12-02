@@ -37,7 +37,14 @@
           "backgroundColor": "#1565C0"
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#1565C0",
+          "defaultChannel": "prenotazioni"
+        }
+      ]
     ],
     "scheme": "familycars",
     "experiments": {
