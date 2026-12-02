@@ -58,7 +58,9 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
    npm install
    ```
 3. **Prova sul telefono**: `npx expo start`, poi inquadra il QR code con l'app Expo Go.
-4. **APK Android**: lo compila GitHub Actions (`.github/workflows/android-apk.yml`) a ogni push su `main` che tocca `mobile/`, oppure a mano da **Actions → APK Android → Run workflow**. L'APK firmato si scarica dalla pagina **Releases** del repository.
+4. **APK Android**: lo compila GitHub Actions (`.github/workflows/android-apk.yml`) a ogni push su `main` che tocca `mobile/`, oppure a mano da **Actions → APK Android → Run workflow**. L'APK firmato si scarica dalla pagina **Releases** del repository. L'ultima versione è sempre a questo indirizzo, che si può mandare a chi deve installare l'app:
+
+   https://github.com/albertodalsasso/carsharing/releases/latest/download/family-cars.apk
 
    Il workflow richiede questi secrets in *Settings → Secrets and variables → Actions*:
 
