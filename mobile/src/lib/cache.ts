@@ -35,3 +35,12 @@ export function clearCache(userId: string) {
     // niente da fare
   }
 }
+
+/** Cancella un singolo dato salvato (ad es. un gruppo eliminato) */
+export function removeCache(userId: string, key: string) {
+  try {
+    localStorage.removeItem(`${PREFIX}${userId}:${key}`);
+  } catch {
+    // niente da fare
+  }
+}

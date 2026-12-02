@@ -1,17 +1,56 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Share } from 'react-native';
-import { Body, Button, Card, Loading, Row, Screen, Title } from '@/components/ui';
+import { Body, Button, Card, Field, Loading, Row, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { removeCache } from '@/lib/cache';
 import { useGroup } from '@/lib/group-data';
-import { updateRow } from '@/lib/outbox';
+import { clearGroup, updateRow } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 
 export default function Settings() {
   const g = useGroup();
   const me = useAuth().session?.user.id;
+  // null finché l'utente non modifica il campo: si mostra il nome attuale
+  const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   if (!g.group) return <Loading />;
   const group = g.group;
   const isAdmin = g.members.find((m) => m.user_id === me)?.role === 'admin';
+  const newName = (name ?? group.name).trim();
+
+  const rename = async () => {
+    setSaving(true);
+    const { data, error, status } = await supabase.from('groups').update({ name: newName }).eq('id', group.id).select('id');
+    setSaving(false);
+    if (status === 0) return Alert.alert('Sei offline', 'Per rinominare il gruppo serve la connessione.');
+    if (error) return Alert.alert('Errore', error.message);
+    if (!data?.length) return Alert.alert('Non consentito', 'Solo un amministratore può rinominare il gruppo.');
+    setName(null);
+    await g.refresh();
+  };
+
+  const remove = () =>
+    Alert.alert(
+      `Eliminare "${group.name}"?`,
+      'Verranno cancellati per tutti i partecipanti auto, viaggi, spese e rimborsi del gruppo. Non si può annullare.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Elimina',
+          style: 'destructive',
+          onPress: async () => {
+            const { data, error, status } = await supabase.from('groups').delete().eq('id', group.id).select('id');
+            if (status === 0) return Alert.alert('Sei offline', 'Per eliminare il gruppo serve la connessione.');
+            if (error) return Alert.alert('Errore', error.message);
+            if (!data?.length) return Alert.alert('Non consentito', 'Solo un amministratore può eliminare il gruppo.');
+            clearGroup(group.id);
+            if (me) removeCache(me, `group:${group.id}`);
+            router.dismissTo('/');
+          },
+        },
+      ],
+    );
 
   const invite = () =>
     Share.share({
@@ -43,6 +82,20 @@ export default function Settings() {
 
   return (
     <Screen>
+      {isAdmin && (
+        <Card>
+          <Title>Nome del gruppo</Title>
+          <Field label="Nome" value={name ?? group.name} onChangeText={setName} maxLength={60} />
+          <Button
+            title="Salva nome"
+            variant="secondary"
+            onPress={rename}
+            loading={saving}
+            disabled={!newName || newName === group.name}
+          />
+        </Card>
+      )}
+
       <Card>
         <Title>Invita</Title>
         <Body>
@@ -91,6 +144,7 @@ export default function Settings() {
       </Card>
 
       <Button title="Esci dal gruppo" variant="danger" onPress={leave} />
+      {isAdmin && <Button title="Elimina gruppo" variant="danger" onPress={remove} />}
     </Screen>
   );
 }

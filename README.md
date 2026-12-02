@@ -25,7 +25,7 @@ La logica sta in `mobile/src/lib/settlement.ts` ed è coperta dai test (`npm tes
 - Viaggi, spese, rimborsi e auto inseriti offline finiscono in una coda sul telefono (`mobile/src/lib/outbox.ts`). Compaiono subito con l'etichetta "in attesa" e vengono inviati in ordine appena torna la connessione.
 - I nuovi movimenti hanno un identificativo generato dal telefono. Così si può avviare e chiudere un viaggio da offline, e un invio ripetuto non crea duplicati.
 - Se il server rifiuta un movimento, l'app lo segnala con il motivo e offre **Riprova** o **Scarta**. Succede ad esempio se un altro familiare ha già avviato un viaggio sulla stessa auto.
-- Restano solo online la creazione di un gruppo, l'ingresso con codice e l'uscita dal gruppo.
+- Restano solo online la creazione di un gruppo, l'ingresso con codice, l'uscita dal gruppo, la rinomina e l'eliminazione del gruppo.
 - All'uscita dall'account i dati salvati sul telefono vengono cancellati. Se ci sono movimenti non inviati, l'app avvisa prima.
 
 La logica della coda sta in `mobile/src/lib/offline.ts` ed è coperta dai test.
@@ -41,7 +41,7 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
 
 ## Avvio
 
-1. **Supabase**: crea un progetto su https://supabase.com ed esegui, in ordine, i file di `supabase/migrations/`: prima `20261201000000_init.sql`, poi `20261201000001_grants.sql`, infine `20261201000002_keepalive.sql`. Quest'ultimo serve al workflow `.github/workflows/supabase-keepalive.yml`, che due volte a settimana evita la pausa per inattività del piano gratuito. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
+1. **Supabase**: crea un progetto su https://supabase.com ed esegui, in ordine, i file di `supabase/migrations/`: prima `20261201000000_init.sql`, poi `20261201000001_grants.sql`, poi `20261201000002_keepalive.sql` e infine `20261202000000_delete_group.sql`. Il file keepalive serve al workflow `.github/workflows/supabase-keepalive.yml`, che due volte a settimana evita la pausa per inattività del piano gratuito. Puoi usare l'SQL Editor oppure `supabase db push` dalla CLI.
 2. **Configurazione app**:
    ```bash
    cd mobile
@@ -69,7 +69,7 @@ Di default Supabase chiede di confermare l'email alla registrazione. Puoi disatt
 
 ## Ruoli
 
-- Chi crea il gruppo ne è **amministratore**: aggiunge e archivia le auto e può eliminare qualsiasi movimento.
+- Chi crea il gruppo ne è **amministratore**: aggiunge e archivia le auto, può eliminare qualsiasi movimento e, da **Auto e gruppo**, rinominare o eliminare il gruppo. L'eliminazione cancella per tutti auto, viaggi, spese e rimborsi del gruppo.
 - I **membri** entrano con il codice invito e registrano viaggi, spese e rimborsi, anche per conto di altri (ad es. un figlio senza smartphone). Possono eliminare solo ciò che hanno inserito loro.
 - Chi non fa parte del gruppo non vede nulla. Questo è garantito dalle policy RLS del database, non solo dall'app.
 

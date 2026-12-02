@@ -147,6 +147,11 @@ export function clearUser(userId: string) {
   setState({ ops: state.ops.filter((o) => o.userId !== userId) });
 }
 
+/** Dopo l'eliminazione di un gruppo: le sue operazioni in coda non hanno più senso */
+export function clearGroup(groupId: string) {
+  setState({ ops: state.ops.filter((o) => o.groupId !== groupId) });
+}
+
 // ---------------------------------------------------------------------------
 // Invio
 // ---------------------------------------------------------------------------
