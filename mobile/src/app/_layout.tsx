@@ -20,6 +20,7 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="index" options={{ title: 'Le mie auto' }} />
+        <Stack.Screen name="add" options={{ presentation: 'modal', title: 'Aggiungi' }} />
         <Stack.Screen name="group/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>

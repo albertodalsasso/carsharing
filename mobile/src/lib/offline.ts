@@ -75,6 +75,20 @@ export function applyPending<T extends Tables>(tables: T, ops: PendingOp[], grou
   return out;
 }
 
+/**
+ * Viaggi aperti (senza km finali) di più auto, con le operazioni in coda già applicate:
+ * un viaggio avviato offline risulta aperto, uno chiuso offline non più.
+ */
+export function openTrips(trips: Row[], ops: PendingOp[]): Row[] {
+  const groups = new Set([...trips.map((t) => t.group_id as string), ...ops.map((o) => o.groupId)]);
+  const out: Row[] = [];
+  for (const g of groups) {
+    const tables: Tables = { trips: trips.filter((t) => t.group_id === g), expenses: [], settlements: [], cars: [] };
+    out.push(...applyPending(tables, ops, g).trips.filter((t) => t.end_km == null));
+  }
+  return out;
+}
+
 /** Esito dell'invio di un'operazione al server */
 export type SendResult = { kind: 'ok' } | { kind: 'retry' } | { kind: 'rejected'; message: string };
 

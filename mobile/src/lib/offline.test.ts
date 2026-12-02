@@ -6,6 +6,7 @@ import {
   classifyResponse,
   discardOp,
   markFailed,
+  openTrips,
   pruneSynced,
   retryOp,
   uuid,
@@ -89,4 +90,24 @@ test('le operazioni inviate vengono tolte dopo un aggiornamento successivo', () 
 
 test('uuid nel formato v4', () => {
   assert.match(uuid(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+test('viaggi aperti per la home: coda applicata su tutte le auto', () => {
+  const server = [
+    { id: 't1', group_id: 'g1', car_id: 'c1', user_id: 'u2', start_km: 10, end_km: null },
+    { id: 't2', group_id: 'g2', car_id: 'c2', user_id: 'u1', start_km: 20, end_km: null },
+  ];
+  const ops = [
+    // chiuso offline: non è più aperto
+    op({ groupId: 'g2', table: 'trips', kind: 'update', rowId: 't2', values: { end_km: 30 } }),
+    // avviato offline su un'altra auto: è aperto e in attesa
+    op({ groupId: 'g3', table: 'trips', kind: 'insert', rowId: 't3', values: { car_id: 'c3', user_id: 'u1', start_km: 5 } }),
+    // viaggio già fatto inserito offline: non è aperto
+    op({ groupId: 'g3', table: 'trips', kind: 'insert', rowId: 't4', values: { car_id: 'c3', user_id: 'u1', start_km: 1, end_km: 4 } }),
+    // rifiutato dal server: ignorato
+    op({ groupId: 'g1', table: 'trips', kind: 'delete', rowId: 't1', status: 'failed' }),
+  ];
+  const open = openTrips(server, ops);
+  assert.deepEqual(open.map((t) => t.id).sort(), ['t1', 't3']);
+  assert.equal(open.find((t) => t.id === 't3')?.pending, true);
 });

@@ -1,47 +1,58 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, Pressable } from 'react-native';
-import { Body, Button, Card, Field, Notice, Row, Screen, Title, useTheme } from '@/components/ui';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, AppState, Pressable, RefreshControl, ScrollView, Text } from 'react-native';
+import { Body, Button, Card, Notice, Row, Title, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { clearCache, readCache, writeCache } from '@/lib/cache';
-import { clearUser, setOnline, unsentCount } from '@/lib/outbox';
+import { openTrips, type Row as DataRow } from '@/lib/offline';
+import { clearUser, setOnline, unsentCount, useOutbox } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 import type { Group } from '@/lib/types';
 
 /** Una condivisione con la sua auto (nel database: un gruppo con una sola auto) */
-type SharedCar = Group & { cars: { name: string; plate: string | null }[] };
+type SharedCar = Group & {
+  cars: { id: string; name: string; plate: string | null }[];
+  group_members: { user_id: string; profiles: { display_name: string } | null }[];
+};
 
-const CACHE_KEY = 'shared-cars';
+interface HomeData {
+  cars: SharedCar[];
+  /** viaggi aperti di tutte le auto */
+  trips: DataRow[];
+}
 
-export default function Cars() {
+const CACHE_KEY = 'home:v2';
+const km = (n: number) => `${n.toLocaleString('it-IT')} km`;
+
+export default function Home() {
   const t = useTheme();
   const userId = useAuth().session!.user.id;
-  const [cars, setCars] = useState<SharedCar[] | null>(() => readCache<SharedCar[]>(userId, CACHE_KEY));
+  const outbox = useOutbox();
+  const [data, setData] = useState<HomeData | null>(() => readCache<HomeData>(userId, CACHE_KEY));
   const [offline, setOffline] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [plate, setPlate] = useState('');
-  const [km, setKm] = useState('');
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const initialKm = km.trim() === '' ? 0 : Number(km);
 
   const load = useCallback(async () => {
-    const { data, error, status } = await supabase
-      .from('groups')
-      .select('id, name, invite_code, created_by, cars(name, plate)')
-      .order('created_at');
-    if (status === 0) {
-      // Offline: resta la lista salvata sul telefono
+    const [g, tr] = await Promise.all([
+      supabase
+        .from('groups')
+        .select('id, name, invite_code, created_by, cars(id, name, plate), group_members(user_id, profiles(display_name))')
+        .order('created_at'),
+      supabase.from('trips').select('id, group_id, car_id, user_id, start_km, end_km').is('end_km', null),
+    ]);
+    if (g.status === 0 || tr.status === 0) {
+      // Offline: restano i dati salvati sul telefono
       setOffline(true);
       setOnline(false);
-      setCars((c) => c ?? []);
+      setData((d) => d ?? { cars: [], trips: [] });
       return;
     }
     setOffline(false);
     setOnline(true);
+    const error = g.error ?? tr.error;
     if (error) return Alert.alert('Errore', error.message);
-    setCars((data ?? []) as SharedCar[]);
-    writeCache(userId, CACHE_KEY, data);
+    const next: HomeData = { cars: (g.data ?? []) as unknown as SharedCar[], trips: (tr.data ?? []) as DataRow[] };
+    setData(next);
+    writeCache(userId, CACHE_KEY, next);
   }, [userId]);
 
   useFocusEffect(
@@ -50,33 +61,28 @@ export default function Cars() {
     }, [load]),
   );
 
-  const open = (g: Group) => router.push({ pathname: '/group/[id]', params: { id: g.id } });
+  // Viaggi iniziati o chiusi da altri: aggiorno subito (la RLS limita alle mie auto)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const schedule = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void load(), 250);
+    };
+    const channel = supabase.channel('home-trips').on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, schedule);
+    channel.subscribe();
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && schedule());
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      sub.remove();
+      void supabase.removeChannel(channel);
+    };
+  }, [load]);
 
-  const create = async () => {
-    setBusy(true);
-    const { data, error, status } = await supabase.rpc('create_car', {
-      p_name: newName.trim(),
-      p_plate: plate.trim(),
-      p_initial_km: initialKm,
-    });
-    setBusy(false);
-    if (status === 0) return Alert.alert('Sei offline', 'Per aggiungere un’auto serve la connessione.');
-    if (error) return Alert.alert('Errore', error.message);
-    setNewName('');
-    setPlate('');
-    setKm('');
-    open(data as Group);
-  };
-
-  const join = async () => {
-    setBusy(true);
-    const { data, error, status } = await supabase.rpc('join_group', { p_code: code.trim() });
-    setBusy(false);
-    if (status === 0) return Alert.alert('Sei offline', 'Per entrare con un codice serve la connessione.');
-    if (error) return Alert.alert('Errore', error.message);
-    setCode('');
-    open(data as Group);
-  };
+  // Viaggi aperti, compresi quelli avviati o chiusi offline e non ancora inviati
+  const open = useMemo(
+    () => openTrips(data?.trips ?? [], outbox.ops.filter((o) => o.userId === userId)),
+    [data, outbox.ops, userId],
+  );
 
   const signOut = () => {
     const doSignOut = async () => {
@@ -96,60 +102,66 @@ export default function Cars() {
     );
   };
 
+  const add = () => router.push('/add');
+
   return (
-    <Screen>
+    <ScrollView
+      style={{ backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
+    >
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Aggiungi un’auto o entra con un codice" hitSlop={12}>
+              <Text style={{ color: t.primary, fontSize: 26, lineHeight: 28 }}>+</Text>
+            </Pressable>
+          ),
+        }}
+      />
       {offline && <Notice>Sei offline: vedi le auto salvate sul telefono.</Notice>}
-      {cars?.map((c) => (
-        <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button">
-          <Card>
-            <Row>
-              <Title>{c.cars[0]?.name ?? c.name}</Title>
+
+      {data?.cars.map((share) => {
+        const car = share.cars[0];
+        if (!car) return null;
+        const trip = open.find((x) => x.car_id === car.id);
+        const driver = trip
+          ? share.group_members.find((m) => m.user_id === trip.user_id)?.profiles?.display_name ?? 'Ex partecipante'
+          : null;
+        const mine = trip?.user_id === userId;
+        const openCar = () => router.push({ pathname: '/group/[id]', params: { id: share.id } });
+        return (
+          <Pressable key={share.id} onPress={openCar} accessibilityRole="button" accessibilityHint="Apre conguaglio, movimenti e impostazioni">
+            <Card>
+              <Row>
+                <Title>{car.name}</Title>
+                <Body muted>{car.plate ? `${car.plate}  ›` : '›'}</Body>
+              </Row>
               <Body muted>
-                {c.cars[0]?.plate ? `${c.cars[0].plate}  ` : ''}›
+                {trip ? `In uso da ${mine ? 'te' : driver} · partenza ${km(trip.start_km as number)}` : 'Libera'}
+                {trip?.pending ? ' · ⏳ in attesa di invio' : ''}
               </Body>
-            </Row>
-          </Card>
-        </Pressable>
-      ))}
-      {cars && cars.length === 0 && (
-        <Body muted>Non condividi ancora nessuna auto. Aggiungi la tua o entra con il codice invito che ti hanno mandato.</Body>
+              <Button
+                title={trip ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
+                variant={trip ? 'primary' : 'secondary'}
+                onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: share.id } })}
+              />
+            </Card>
+          </Pressable>
+        );
+      })}
+
+      {data && data.cars.length === 0 && (
+        <Card>
+          <Body>Non condividi ancora nessuna auto.</Body>
+          <Body muted>Aggiungi la tua oppure entra con il codice invito che ti hanno mandato.</Body>
+          <Button title="Aggiungi auto o inserisci codice" onPress={add} />
+        </Card>
       )}
 
-      <Card>
-        <Title>Nuova auto</Title>
-        <Field label="Nome" value={newName} onChangeText={setNewName} placeholder="es. Panda grigia" />
-        <Field label="Targa (facoltativa)" value={plate} onChangeText={setPlate} autoCapitalize="characters" />
-        <Field
-          label="Km attuali"
-          value={km}
-          onChangeText={setKm}
-          keyboardType="number-pad"
-          hint="Lettura del contachilometri di oggi: serve a proporre i km del primo viaggio."
-        />
-        <Button
-          title="Aggiungi auto"
-          onPress={create}
-          disabled={!newName.trim() || !Number.isInteger(initialKm) || initialKm < 0}
-          loading={busy}
-        />
-      </Card>
-
-      <Card>
-        <Title>Entra con un codice</Title>
-        <Body muted>Chi condivide un’auto con te può mandarti il suo codice invito.</Body>
-        <Field
-          label="Codice invito"
-          value={code}
-          onChangeText={setCode}
-          autoCapitalize="characters"
-          placeholder="es. 3FA9C21B"
-        />
-        <Button title="Entra" onPress={join} disabled={code.trim().length < 4} loading={busy} variant="secondary" />
-      </Card>
-
-      <Pressable onPress={signOut} accessibilityRole="button">
-        <Body style={{ color: t.primary, textAlign: 'center', paddingVertical: 12 }}>Esci</Body>
+      <Pressable onPress={signOut} accessibilityRole="button" style={{ marginTop: 'auto' }}>
+        <Body style={{ color: t.primary, textAlign: 'center', paddingVertical: 12 }}>Esci dall’account</Body>
       </Pressable>
-    </Screen>
+    </ScrollView>
   );
 }

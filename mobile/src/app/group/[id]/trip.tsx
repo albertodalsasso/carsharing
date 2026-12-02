@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { Body, Button, Card, Chips, Field, Notice, Screen, Title } from '@/components/ui';
+import { Body, Button, Card, Chips, Field, Loading, Notice, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useGroup } from '@/lib/group-data';
 import { deleteRow, insertRow, updateRow } from '@/lib/outbox';
@@ -19,6 +19,21 @@ const confirm = (title: string, msg: string) =>
 const parseKm = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : NaN);
 
 export default function TripScreen() {
+  const g = useGroup();
+  // Aperto dalla home i dati dell'auto possono non essere ancora caricati
+  if (g.loading && !g.car) return <Loading />;
+  if (!g.car) {
+    return (
+      <Screen>
+        <Notice>{g.error ?? 'Servono la connessione e un primo caricamento per usare questa auto.'}</Notice>
+        <Button title="Riprova" variant="secondary" onPress={g.refresh} />
+      </Screen>
+    );
+  }
+  return <TripForm />;
+}
+
+function TripForm() {
   const g = useGroup();
   const me = useAuth().session!.user.id;
   const carId = g.car?.id ?? null;
