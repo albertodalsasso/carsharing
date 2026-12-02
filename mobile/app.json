@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Auto di Famiglia",
-    "slug": "auto-di-famiglia",
+    "name": "Family Cars",
+    "slug": "family-cars",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "it.autofamiglia.app"
+      "bundleIdentifier": "it.familycars.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "it.autofamiglia.app"
+      "package": "it.familycars.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,7 +29,7 @@
       "expo-sqlite",
       "./plugins/with-release-signing"
     ],
-    "scheme": "autofamiglia",
+    "scheme": "familycars",
     "experiments": {
       "typedRoutes": true
     },
@@ -38,9 +38,6 @@
         "asyncRoutes": {
           "web": true
         }
-      },
-      "eas": {
-        "projectId": "83f216a1-9ca6-4593-aced-338bee67f830"
       }
     },
     "owner": "wontolla"

@@ -36,7 +36,7 @@ export default function Settings() {
 
   const invite = () =>
     Share.share({
-      message: `Condividi con me l’auto "${car.name}" su Auto di Famiglia: apri l’app e inserisci il codice invito ${group.invite_code}`,
+      message: `Condividi con me l’auto "${car.name}" su Family Cars: apri l’app e inserisci il codice invito ${group.invite_code}`,
     });
 
   const leave = () =>

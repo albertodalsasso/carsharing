@@ -33,7 +33,7 @@ export default function Login() {
 
   return (
     <Screen>
-      <Title>Auto di Famiglia</Title>
+      <Title>Family Cars</Title>
       <Body muted>Registra i km e le spese delle auto condivise: il conguaglio si aggiorna da solo.</Body>
       <Card>
         <Chips<Mode>

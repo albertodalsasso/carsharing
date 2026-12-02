@@ -1,4 +1,4 @@
-# Auto di Famiglia
+# Family Cars
 
 App Android/iOS per condividere un'auto: chi la possiede la aggiunge e manda il codice invito a chi la usa. Ognuno registra i km del contachilometri a inizio e fine viaggio e le spese sostenute. Il conguaglio si fa auto per auto e si aggiorna in tempo reale su tutti i telefoni.
 
@@ -49,7 +49,7 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
    npm install
    ```
 3. **Prova sul telefono**: `npx expo start`, poi inquadra il QR code con l'app Expo Go.
-4. **APK Android per la famiglia**: lo compila GitHub Actions (`.github/workflows/android-apk.yml`) a ogni push su `main` che tocca `mobile/`, oppure a mano da **Actions → APK Android → Run workflow**. L'APK firmato si scarica dalla pagina **Releases** del repository.
+4. **APK Android**: lo compila GitHub Actions (`.github/workflows/android-apk.yml`) a ogni push su `main` che tocca `mobile/`, oppure a mano da **Actions → APK Android → Run workflow**. L'APK firmato si scarica dalla pagina **Releases** del repository.
 
    Il workflow richiede questi secrets in *Settings → Secrets and variables → Actions*:
 
@@ -63,7 +63,7 @@ mobile/                app Expo (React Native + Expo Router, TypeScript)
 
    Conserva una copia di sicurezza del keystore: senza la stessa chiave, Android non accetta gli aggiornamenti dell'app già installata.
 
-   In alternativa la build si può fare su EAS (`eas.json`, profili `preview` e `production`), che serve anche per pubblicare sugli store.
+   In alternativa la build si può fare su EAS (`eas.json`, profili `preview` e `production`), che serve anche per pubblicare sugli store. La prima volta va collegato un progetto Expo con `npx eas init`, che aggiunge il suo `projectId` in `app.json`.
 
 Di default Supabase chiede di confermare l'email alla registrazione. Puoi disattivarlo in Authentication → Providers → Email.
 

@@ -94,7 +94,7 @@ jobs:
             echo "::error::L'APK è firmato con la chiave di debug"
             exit 1
           fi
-          cp "$APK" "$RUNNER_TEMP/auto-di-famiglia-$ANDROID_VERSION_CODE.apk"
+          cp "$APK" "$RUNNER_TEMP/family-cars-$ANDROID_VERSION_CODE.apk"
 
       - name: Pubblica la Release
         env:
@@ -102,8 +102,8 @@ jobs:
         run: |
           TAG="apk-$ANDROID_VERSION_CODE"
           MSG=$(git log -1 --pretty=%s)
-          gh release create "$TAG" "$RUNNER_TEMP/auto-di-famiglia-$ANDROID_VERSION_CODE.apk" \
+          gh release create "$TAG" "$RUNNER_TEMP/family-cars-$ANDROID_VERSION_CODE.apk" \
             --target "$GITHUB_SHA" \
-            --title "Auto di Famiglia · build $ANDROID_VERSION_CODE" \
+            --title "Family Cars · build $ANDROID_VERSION_CODE" \
             --notes "APK Android compilato dal commit ${GITHUB_SHA::7}: $MSG" \
             --latest
