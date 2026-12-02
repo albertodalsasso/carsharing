@@ -1,11 +1,11 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, Text } from 'react-native';
-import { Body, Button, Card, Notice, Row, Title, useTheme } from '@/components/ui';
+import { Body, Button, Card, Notice, Row, Title, useBottomSpace, useTheme } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { clearCache, readCache, writeCache } from '@/lib/cache';
+import { readCache, writeCache } from '@/lib/cache';
 import { openTrips, type Row as DataRow } from '@/lib/offline';
-import { clearUser, setOnline, unsentCount, useOutbox } from '@/lib/outbox';
+import { setOnline, useOutbox } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 import type { Group } from '@/lib/types';
 
@@ -30,6 +30,7 @@ export default function Home() {
   const outbox = useOutbox();
   const [data, setData] = useState<HomeData | null>(() => readCache<HomeData>(userId, CACHE_KEY));
   const [offline, setOffline] = useState(false);
+  const bottom = useBottomSpace();
 
   const load = useCallback(async () => {
     const [g, tr] = await Promise.all([
@@ -84,34 +85,21 @@ export default function Home() {
     [data, outbox.ops, userId],
   );
 
-  const signOut = () => {
-    const doSignOut = async () => {
-      clearUser(userId);
-      clearCache(userId);
-      await supabase.auth.signOut();
-    };
-    const unsent = unsentCount(userId);
-    if (unsent === 0) return void doSignOut();
-    Alert.alert(
-      'Movimenti non inviati',
-      `Hai ${unsent === 1 ? '1 movimento' : `${unsent} movimenti`} non ancora arrivati al server. Se esci, andranno persi.`,
-      [
-        { text: 'Annulla', style: 'cancel' },
-        { text: 'Esci comunque', style: 'destructive', onPress: () => void doSignOut() },
-      ],
-    );
-  };
-
   const add = () => router.push('/add');
 
   return (
     <ScrollView
       style={{ backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: bottom, gap: 12, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}
     >
       <Stack.Screen
         options={{
+          headerLeft: () => (
+            <Pressable onPress={() => router.push('/account')} accessibilityRole="button" accessibilityLabel="Account" hitSlop={12}>
+              <Text style={{ color: t.primary, fontSize: 22, lineHeight: 28 }}>☰</Text>
+            </Pressable>
+          ),
           headerRight: () => (
             <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Aggiungi un’auto o entra con un codice" hitSlop={12}>
               <Text style={{ color: t.primary, fontSize: 26, lineHeight: 28 }}>+</Text>
@@ -158,10 +146,6 @@ export default function Home() {
           <Button title="Aggiungi auto o inserisci codice" onPress={add} />
         </Card>
       )}
-
-      <Pressable onPress={signOut} accessibilityRole="button" style={{ marginTop: 'auto' }}>
-        <Body style={{ color: t.primary, textAlign: 'center', paddingVertical: 12 }}>Esci dall’account</Body>
-      </Pressable>
     </ScrollView>
   );
 }

@@ -77,7 +77,7 @@ export default function Settings() {
     );
 
   return (
-    <Screen>
+    <Screen inTabs>
       <Card>
         <Title>Auto</Title>
         {isAdmin ? (

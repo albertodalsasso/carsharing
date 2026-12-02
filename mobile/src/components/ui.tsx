@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +12,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const light = {
   bg: '#F4F6F8',
@@ -44,13 +46,48 @@ const dark: typeof light = {
 export type Theme = typeof light;
 export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/** Altezza della tastiera aperta (0 se chiusa) */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
+/**
+ * Spazio da lasciare in fondo a una schermata scorrevole: l'app disegna fino al bordo
+ * dello schermo (edge-to-edge), quindi sotto ci sono la barra di sistema e, se aperta,
+ * la tastiera. Nelle schede la barra di sistema è già coperta dalla barra delle schede.
+ */
+export function useBottomSpace(systemBar = true): number {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  return 16 + Math.max(systemBar ? insets.bottom : 0, keyboard);
+}
+
+export function Screen({
+  children,
+  scroll = true,
+  inTabs = false,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** true nelle schermate con la barra delle schede in basso */
+  inTabs?: boolean;
+}) {
   const t = useTheme();
-  if (!scroll) return <View style={[styles.screen, { backgroundColor: t.bg }]}>{children}</View>;
+  const bottom = useBottomSpace(!inTabs);
+  if (!scroll) return <View style={[styles.screen, { backgroundColor: t.bg, paddingBottom: bottom }]}>{children}</View>;
   return (
     <ScrollView
       style={{ backgroundColor: t.bg }}
-      contentContainerStyle={styles.screen}
+      contentContainerStyle={[styles.screen, { paddingBottom: bottom }]}
       keyboardShouldPersistTaps="handled"
     >
       {children}
