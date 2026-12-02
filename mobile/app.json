@@ -27,7 +27,16 @@
       "expo-router",
       "expo-status-bar",
       "expo-sqlite",
-      "./plugins/with-release-signing"
+      "./plugins/with-release-signing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#1565C0"
+        }
+      ]
     ],
     "scheme": "familycars",
     "experiments": {
