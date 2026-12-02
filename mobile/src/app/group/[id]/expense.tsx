@@ -22,8 +22,7 @@ function itDateToIso(s: string): string | null {
 export default function ExpenseScreen() {
   const g = useGroup();
   const me = useAuth().session!.user.id;
-  const cars = g.cars.filter((c) => !c.archived);
-  const [carId, setCarId] = useState<string | null>(cars[0]?.id ?? null);
+  const carId = g.car?.id ?? null;
   const [paidBy, setPaidBy] = useState(me);
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('carburante');
@@ -57,7 +56,6 @@ export default function ExpenseScreen() {
   return (
     <Screen>
       <Card>
-        <Chips label="Auto" value={carId} onChange={setCarId} options={cars.map((c) => ({ value: c.id, label: c.name }))} />
         <Field label="Importo (€)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0,00" autoFocus />
         <Chips<ExpenseCategory>
           label="Categoria"

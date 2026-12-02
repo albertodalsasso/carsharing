@@ -16,14 +16,16 @@ export default function Dashboard() {
   if (!g.group) {
     return (
       <View style={{ padding: 16, gap: 12 }}>
-        <Notice>{g.error ?? 'Servono la connessione e un primo caricamento per vedere questo gruppo.'}</Notice>
+        <Notice>{g.error ?? 'Servono la connessione e un primo caricamento per vedere questa auto.'}</Notice>
         <Button title="Riprova" variant="secondary" onPress={g.refresh} />
       </View>
     );
   }
 
   const groupId = g.group!.id;
-  const activeCars = g.cars.filter((c) => !c.archived);
+  const car = g.car;
+  const open = car ? g.openTrip(car.id) : undefined;
+  const mine = open && open.user_id === me;
 
   return (
     <ScrollView
@@ -35,43 +37,37 @@ export default function Dashboard() {
       {g.error && <Notice>{g.error}</Notice>}
 
       {/* Stato auto */}
-      {activeCars.length === 0 && (
-        <Notice>Nessuna auto nel gruppo. Aggiungila dalla scheda “Auto e gruppo”.</Notice>
+      {!car && <Notice>Quest’auto non è più disponibile.</Notice>}
+      {car && (
+        <Card>
+          <Row>
+            <Title>{car.name}</Title>
+            <Body muted>{car.plate ?? ''}</Body>
+          </Row>
+          <Body muted>
+            {open
+              ? `In uso da ${g.memberName(open.user_id)} · partenza ${km(open.start_km)}`
+              : `Libera · ultimo km ${km(g.lastKm(car.id))}`}
+            {open?.pending ? ' · ⏳ in attesa di invio' : ''}
+          </Body>
+          <Button
+            title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
+            variant={open ? 'primary' : 'secondary'}
+            onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: groupId } })}
+          />
+        </Card>
       )}
-      {activeCars.map((car) => {
-        const open = g.openTrip(car.id);
-        const mine = open && open.user_id === me;
-        return (
-          <Card key={car.id}>
-            <Row>
-              <Title>{car.name}</Title>
-              <Body muted>{car.plate ?? ''}</Body>
-            </Row>
-            <Body muted>
-              {open
-                ? `In uso da ${g.memberName(open.user_id)} · partenza ${km(open.start_km)}`
-                : `Libera · ultimo km ${km(g.lastKm(car.id))}`}
-              {open?.pending ? ' · ⏳ in attesa di invio' : ''}
-            </Body>
-            <Button
-              title={open ? (mine ? 'Termina viaggio' : 'Chiudi viaggio in corso') : 'Inizia viaggio'}
-              variant={open ? 'primary' : 'secondary'}
-              onPress={() => router.push({ pathname: '/group/[id]/trip', params: { id: groupId, carId: car.id } })}
-            />
-          </Card>
-        );
-      })}
 
       <Button
         title="+ Aggiungi spesa"
         onPress={() => router.push({ pathname: '/group/[id]/expense', params: { id: groupId } })}
-        disabled={activeCars.length === 0}
+        disabled={!car}
       />
 
       {/* Conguaglio */}
       <Card>
         <Title>Conguaglio</Title>
-        <Body muted>Spese di ogni auto divise in proporzione ai km percorsi.</Body>
+        <Body muted>Le spese dell’auto sono divise in proporzione ai km percorsi da ciascuno.</Body>
         {g.result.members.map((m) => {
           const color = m.balanceCents > 0 ? t.positive : m.balanceCents < 0 ? t.negative : t.muted;
           return (
@@ -131,7 +127,7 @@ export default function Dashboard() {
         const missing = gaps.reduce((s, x) => s + x.toKm - x.fromKm, 0);
         return (
           <Card key={c.carId}>
-            <Title>{g.carName(c.carId)}</Title>
+            <Title>Statistiche</Title>
             <Body>
               {km(c.totalKm)} registrati · spese {formatEuro(c.totalExpensesCents)}
             </Body>

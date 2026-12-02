@@ -21,6 +21,8 @@ interface Snapshot {
 
 export interface GroupData {
   group: Group | null;
+  /** L'auto condivisa (una sola per condivisione) */
+  car: Car | null;
   members: Member[];
   cars: Car[];
   trips: Trip[];
@@ -32,7 +34,7 @@ export interface GroupData {
   online: boolean;
   /** quando i dati mostrati sono stati scaricati dal server */
   fetchedAt: string | null;
-  /** operazioni di questo gruppo non ancora arrivate al server */
+  /** operazioni di questa auto non ancora arrivate al server */
   pendingOps: PendingOp[];
   failedOps: PendingOp[];
   refresh: () => Promise<void>;
@@ -168,6 +170,7 @@ export function GroupDataProvider({ groupId, children }: { groupId: string; chil
     const carNames = new Map(cars.map((c) => [c.id, c.name]));
     return {
       group: snapshot?.group ?? null,
+      car: cars[0] ?? null,
       members,
       cars,
       trips,

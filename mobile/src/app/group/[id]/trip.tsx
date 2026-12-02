@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 import { Body, Button, Card, Chips, Field, Notice, Screen, Title } from '@/components/ui';
@@ -19,11 +19,9 @@ const confirm = (title: string, msg: string) =>
 const parseKm = (s: string) => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : NaN);
 
 export default function TripScreen() {
-  const { carId: initialCar } = useLocalSearchParams<{ carId?: string }>();
   const g = useGroup();
   const me = useAuth().session!.user.id;
-  const cars = g.cars.filter((c) => !c.archived);
-  const [carId, setCarId] = useState<string | null>(initialCar ?? cars[0]?.id ?? null);
+  const carId = g.car?.id ?? null;
   const open = carId ? g.openTrip(carId) : undefined;
   const last = carId ? g.lastKm(carId) : 0;
 
@@ -33,12 +31,6 @@ export default function TripScreen() {
   const [endKm, setEndKm] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const selectCar = (id: string) => {
-    setCarId(id);
-    setStartKm(String(g.lastKm(id) || ''));
-    setEndKm('');
-  };
 
   const groupId = g.group!.id;
   const run = async (action: () => Promise<unknown>) => {
@@ -131,7 +123,6 @@ export default function TripScreen() {
   return (
     <Screen>
       <Card>
-        <Chips label="Auto" value={carId} onChange={selectCar} options={cars.map((c) => ({ value: c.id, label: c.name }))} />
         <Chips<Mode>
           label="Tipo"
           value={mode}

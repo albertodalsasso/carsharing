@@ -18,7 +18,6 @@ export default function GroupLayout() {
         <Stack.Screen name="trip" options={{ presentation: 'modal', title: 'Viaggio' }} />
         <Stack.Screen name="expense" options={{ presentation: 'modal', title: 'Nuova spesa' }} />
         <Stack.Screen name="settle" options={{ presentation: 'modal', title: 'Registra rimborso' }} />
-        <Stack.Screen name="car" options={{ presentation: 'modal', title: 'Nuova auto' }} />
       </Stack>
     </GroupDataProvider>
   );

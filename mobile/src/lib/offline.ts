@@ -88,7 +88,7 @@ export function classifyResponse(status: number, error: { code?: string; message
 export function friendlyError(message: string): string {
   if (message.includes('trips_one_open_per_car')) return 'C’è già un viaggio in corso su quest’auto.';
   if (message.includes('trips_end_after_start')) return 'I km finali sono inferiori a quelli iniziali.';
-  if (message.includes('row-level security')) return 'Non hai i permessi per questa operazione (forse non fai più parte del gruppo).';
+  if (message.includes('row-level security')) return 'Non hai i permessi per questa operazione (forse non condividi più questa auto).';
   return message;
 }
 

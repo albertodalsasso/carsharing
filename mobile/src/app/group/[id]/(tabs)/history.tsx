@@ -33,7 +33,7 @@ export default function History() {
         table: 'trips' as const,
         id: x.id,
         date: x.started_at,
-        title: `🚗 ${g.memberName(x.user_id)} · ${g.carName(x.car_id)}`,
+        title: `🚗 ${g.memberName(x.user_id)}`,
         subtitle:
           x.end_km == null
             ? `In corso da ${x.start_km.toLocaleString('it-IT')} km`
@@ -46,7 +46,7 @@ export default function History() {
         table: 'expenses' as const,
         id: x.id,
         date: x.spent_on,
-        title: `💶 ${x.category[0].toUpperCase() + x.category.slice(1)} · ${g.carName(x.car_id)}`,
+        title: `💶 ${x.category[0].toUpperCase() + x.category.slice(1)}`,
         subtitle: `Pagato da ${g.memberName(x.paid_by)}${x.description ? ` · ${x.description}` : ''}`,
         amount: formatEuro(toCents(x.amount)),
         createdBy: x.created_by,
@@ -71,7 +71,7 @@ export default function History() {
 
   const remove = (item: Item) => {
     if (item.createdBy !== me && !isAdmin) {
-      Alert.alert('Non consentito', 'Può eliminarlo solo chi lo ha inserito o un amministratore del gruppo.');
+      Alert.alert('Non consentito', 'Può eliminarlo solo chi lo ha inserito o un amministratore dell’auto.');
       return;
     }
     Alert.alert('Eliminare?', item.title, [

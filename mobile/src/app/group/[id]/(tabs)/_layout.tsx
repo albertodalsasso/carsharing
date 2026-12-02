@@ -7,7 +7,7 @@ const icon = (glyph: string) => ({ color }: { color: ColorValue }) => <Text styl
 
 export default function GroupTabs() {
   const t = useTheme();
-  const { group } = useGroup();
+  const { group, car } = useGroup();
   return (
     <Tabs
       screenOptions={{
@@ -16,17 +16,17 @@ export default function GroupTabs() {
         tabBarStyle: { backgroundColor: t.card },
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
-        headerTitle: group?.name ?? '',
+        headerTitle: car?.name ?? group?.name ?? '',
         headerLeft: () => (
-          <Pressable onPress={() => router.dismissTo('/')} accessibilityLabel="Torna ai gruppi" style={{ paddingHorizontal: 16 }}>
-            <Text style={{ color: t.primary, fontSize: 16 }}>‹ Gruppi</Text>
+          <Pressable onPress={() => router.dismissTo('/')} accessibilityLabel="Torna alle auto" style={{ paddingHorizontal: 16 }}>
+            <Text style={{ color: t.primary, fontSize: 16 }}>‹ Auto</Text>
           </Pressable>
         ),
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Conguaglio', tabBarIcon: icon('€') }} />
       <Tabs.Screen name="history" options={{ title: 'Movimenti', tabBarIcon: icon('☰') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Auto e gruppo', tabBarIcon: icon('⚙') }} />
+      <Tabs.Screen name="settings" options={{ title: 'Impostazioni', tabBarIcon: icon('⚙') }} />
     </Tabs>
   );
 }

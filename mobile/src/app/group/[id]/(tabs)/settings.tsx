@@ -11,29 +11,53 @@ import { supabase } from '@/lib/supabase';
 export default function Settings() {
   const g = useGroup();
   const me = useAuth().session?.user.id;
-  // null finché l'utente non modifica il campo: si mostra il nome attuale
+  // null finché l'utente non modifica il campo: si mostra il valore attuale
   const [name, setName] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  if (!g.group) return <Loading />;
+  const [plate, setPlate] = useState<string | null>(null);
+  if (!g.group || !g.car) return <Loading />;
   const group = g.group;
+  const car = g.car;
   const isAdmin = g.members.find((m) => m.user_id === me)?.role === 'admin';
-  const newName = (name ?? group.name).trim();
 
-  const rename = async () => {
-    setSaving(true);
-    const { data, error, status } = await supabase.from('groups').update({ name: newName }).eq('id', group.id).select('id');
-    setSaving(false);
-    if (status === 0) return Alert.alert('Sei offline', 'Per rinominare il gruppo serve la connessione.');
-    if (error) return Alert.alert('Errore', error.message);
-    if (!data?.length) return Alert.alert('Non consentito', 'Solo un amministratore può rinominare il gruppo.');
-    setName(null);
-    await g.refresh();
+  const newName = (name ?? car.name).trim();
+  const newPlate = (plate ?? car.plate ?? '').trim().toUpperCase();
+  const changed = newName !== car.name || newPlate !== (car.plate ?? '');
+
+  // Passa dalla coda: funziona anche offline
+  const save = async () => {
+    try {
+      await updateRow(group.id, 'cars', car.id, { name: newName, plate: newPlate || null });
+      setName(null);
+      setPlate(null);
+    } catch (e) {
+      Alert.alert('Errore', (e as Error).message);
+    }
   };
+
+  const invite = () =>
+    Share.share({
+      message: `Condividi con me l’auto "${car.name}" su Auto di Famiglia: apri l’app e inserisci il codice invito ${group.invite_code}`,
+    });
+
+  const leave = () =>
+    Alert.alert('Lasciare quest’auto?', 'Non la vedrai più. I tuoi viaggi e le tue spese restano nel suo storico.', [
+      { text: 'Annulla', style: 'cancel' },
+      {
+        text: 'Lascia',
+        style: 'destructive',
+        onPress: async () => {
+          const { error, status } = await supabase.from('group_members').delete().eq('group_id', group.id).eq('user_id', me!);
+          if (status === 0) Alert.alert('Sei offline', 'Per lasciare l’auto serve la connessione.');
+          else if (error) Alert.alert('Errore', error.message);
+          else router.dismissTo('/');
+        },
+      },
+    ]);
 
   const remove = () =>
     Alert.alert(
-      `Eliminare "${group.name}"?`,
-      'Verranno cancellati per tutti i partecipanti auto, viaggi, spese e rimborsi del gruppo. Non si può annullare.',
+      `Eliminare "${car.name}"?`,
+      'Verranno cancellati per tutti i partecipanti viaggi, spese e rimborsi di quest’auto. Non si può annullare.',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -41,9 +65,9 @@ export default function Settings() {
           style: 'destructive',
           onPress: async () => {
             const { data, error, status } = await supabase.from('groups').delete().eq('id', group.id).select('id');
-            if (status === 0) return Alert.alert('Sei offline', 'Per eliminare il gruppo serve la connessione.');
+            if (status === 0) return Alert.alert('Sei offline', 'Per eliminare l’auto serve la connessione.');
             if (error) return Alert.alert('Errore', error.message);
-            if (!data?.length) return Alert.alert('Non consentito', 'Solo un amministratore può eliminare il gruppo.');
+            if (!data?.length) return Alert.alert('Non consentito', 'Solo un amministratore può eliminare l’auto.');
             clearGroup(group.id);
             if (me) removeCache(me, `group:${group.id}`);
             router.dismissTo('/');
@@ -52,82 +76,36 @@ export default function Settings() {
       ],
     );
 
-  const invite = () =>
-    Share.share({
-      message: `Entra nel gruppo "${group.name}" su Auto di Famiglia con il codice invito: ${group.invite_code}`,
-    });
-
-  const setArchived = async (carId: string, archived: boolean) => {
-    try {
-      await updateRow(group.id, 'cars', carId, { archived });
-    } catch (e) {
-      Alert.alert('Errore', (e as Error).message);
-    }
-  };
-
-  const leave = () =>
-    Alert.alert('Uscire dal gruppo?', 'I tuoi viaggi e le tue spese restano nello storico del gruppo.', [
-      { text: 'Annulla', style: 'cancel' },
-      {
-        text: 'Esci',
-        style: 'destructive',
-        onPress: async () => {
-          const { error, status } = await supabase.from('group_members').delete().eq('group_id', group.id).eq('user_id', me!);
-          if (status === 0) Alert.alert('Sei offline', 'Per uscire dal gruppo serve la connessione.');
-          else if (error) Alert.alert('Errore', error.message);
-          else router.dismissTo('/');
-        },
-      },
-    ]);
-
   return (
     <Screen>
-      {isAdmin && (
-        <Card>
-          <Title>Nome del gruppo</Title>
-          <Field label="Nome" value={name ?? group.name} onChangeText={setName} maxLength={60} />
-          <Button
-            title="Salva nome"
-            variant="secondary"
-            onPress={rename}
-            loading={saving}
-            disabled={!newName || newName === group.name}
-          />
-        </Card>
-      )}
-
       <Card>
-        <Title>Invita</Title>
-        <Body>
-          Codice invito: <Body style={{ fontWeight: '700', letterSpacing: 2 }}>{group.invite_code}</Body>
-        </Body>
-        <Button title="Condividi codice" variant="secondary" onPress={invite} />
+        <Title>Auto</Title>
+        {isAdmin ? (
+          <>
+            <Field label="Nome" value={name ?? car.name} onChangeText={setName} maxLength={60} />
+            <Field
+              label="Targa (facoltativa)"
+              value={plate ?? car.plate ?? ''}
+              onChangeText={setPlate}
+              autoCapitalize="characters"
+            />
+            <Button title="Salva" variant="secondary" onPress={save} disabled={!newName || !changed} />
+          </>
+        ) : (
+          <Body>
+            {car.name}
+            {car.plate ? ` · ${car.plate}` : ''}
+          </Body>
+        )}
       </Card>
 
       <Card>
-        <Title>Auto</Title>
-        {g.cars.length === 0 && <Body muted>Nessuna auto.</Body>}
-        {g.cars.map((c) => (
-          <Row key={c.id}>
-            <Body muted={c.archived}>
-              {c.name}
-              {c.plate ? ` · ${c.plate}` : ''}
-              {c.archived ? ' (archiviata)' : ''}
-            </Body>
-            {isAdmin && (
-              <Button
-                title={c.archived ? 'Ripristina' : 'Archivia'}
-                variant="secondary"
-                onPress={() => setArchived(c.id, !c.archived)}
-              />
-            )}
-          </Row>
-        ))}
-        {isAdmin ? (
-          <Button title="+ Aggiungi auto" onPress={() => router.push({ pathname: '/group/[id]/car', params: { id: group.id } })} />
-        ) : (
-          <Body muted>Solo gli amministratori possono aggiungere auto.</Body>
-        )}
+        <Title>Condividi</Title>
+        <Body>
+          Codice invito: <Body style={{ fontWeight: '700', letterSpacing: 2 }}>{group.invite_code}</Body>
+        </Body>
+        <Body muted>Chi lo inserisce nell’app vede quest’auto e partecipa al suo conguaglio.</Body>
+        <Button title="Condividi codice" variant="secondary" onPress={invite} />
       </Card>
 
       <Card>
@@ -138,13 +116,13 @@ export default function Settings() {
               {m.display_name}
               {m.user_id === me ? ' (tu)' : ''}
             </Body>
-            <Body muted>{m.role === 'admin' ? 'Amministratore' : 'Membro'}</Body>
+            <Body muted>{m.role === 'admin' ? 'Amministratore' : 'Partecipante'}</Body>
           </Row>
         ))}
       </Card>
 
-      <Button title="Esci dal gruppo" variant="danger" onPress={leave} />
-      {isAdmin && <Button title="Elimina gruppo" variant="danger" onPress={remove} />}
+      <Button title="Lascia quest’auto" variant="danger" onPress={leave} />
+      {isAdmin && <Button title="Elimina auto" variant="danger" onPress={remove} />}
     </Screen>
   );
 }

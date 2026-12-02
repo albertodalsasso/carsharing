@@ -19,7 +19,7 @@ function RootStack() {
         <Stack.Screen name="login" options={{ title: 'Accedi' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!session}>
-        <Stack.Screen name="index" options={{ title: 'I miei gruppi' }} />
+        <Stack.Screen name="index" options={{ title: 'Le mie auto' }} />
         <Stack.Screen name="group/[id]" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
