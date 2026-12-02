@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { Body, Button, Card, Screen, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -5,8 +6,8 @@ import { clearCache } from '@/lib/cache';
 import { clearUser, unsentCount } from '@/lib/outbox';
 import { supabase } from '@/lib/supabase';
 
-/** Uscita dall'account, tenuta fuori dalla home per non premerla per sbaglio */
-export default function AccountScreen() {
+/** Menu della home: operazioni una tantum e uscita, tenute fuori dalla home per non premerle per sbaglio */
+export default function MenuScreen() {
   const user = useAuth().session!.user;
 
   const signOut = () => {
@@ -31,6 +32,13 @@ export default function AccountScreen() {
 
   return (
     <Screen>
+      <Card>
+        <Title>Auto</Title>
+        <Body muted>Aggiungi la tua auto oppure entra in una che ti hanno condiviso.</Body>
+        {/* replace: dopo l'aggiunta si torna alla home, non a questo menu */}
+        <Button title="Aggiungi auto o inserisci codice" onPress={() => router.replace('/add')} />
+      </Card>
+
       <Card>
         <Title>Account</Title>
         <Body muted>Sei collegato come</Body>

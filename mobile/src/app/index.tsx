@@ -96,13 +96,8 @@ export default function Home() {
       <Stack.Screen
         options={{
           headerLeft: () => (
-            <Pressable onPress={() => router.push('/account')} accessibilityRole="button" accessibilityLabel="Account" hitSlop={12}>
+            <Pressable onPress={() => router.push('/account')} accessibilityRole="button" accessibilityLabel="Menu" hitSlop={12}>
               <Text style={{ color: t.primary, fontSize: 22, lineHeight: 28 }}>☰</Text>
-            </Pressable>
-          ),
-          headerRight: () => (
-            <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Aggiungi un’auto o entra con un codice" hitSlop={12}>
-              <Text style={{ color: t.primary, fontSize: 26, lineHeight: 28 }}>+</Text>
             </Pressable>
           ),
         }}
